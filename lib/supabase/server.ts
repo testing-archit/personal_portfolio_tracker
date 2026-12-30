@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { quickFetch } from "@/lib/supabase/quick";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 
 export async function createClient() {
@@ -10,6 +11,7 @@ export async function createClient() {
   if (!url || !key) throw new Error("Supabase environment variables are missing.");
 
   return createServerClient(url, key, {
+    global: { fetch: quickFetch },
     auth: { experimental: { passkey: true } },
     cookies: {
       getAll() {

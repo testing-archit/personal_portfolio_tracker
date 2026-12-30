@@ -1,7 +1,7 @@
 import { APP_BY, APP_NAME, COIN, MARK } from "@/lib/brand";
 
 /** Runs before the first paint: only in the Home Screen app, once each time it's opened. A tap skips it. */
-export const startOpening = `try{if((navigator.standalone||matchMedia("(display-mode: standalone)").matches)&&!sessionStorage.getItem("folio-opened")){sessionStorage.setItem("folio-opened","1");var r=document.documentElement,m=document.querySelector('meta[name="theme-color"]'),c=m&&m.content,end=function(){delete r.dataset.opening;if(m)m.content=c};r.dataset.opening="";if(m)m.content="#2450d3";setTimeout(end,3000);addEventListener("pointerdown",end,{once:true})}}catch{}`;
+export const startOpening = `try{if((navigator.standalone||matchMedia("(display-mode: standalone)").matches)&&!sessionStorage.getItem("folio-opened")){sessionStorage.setItem("folio-opened","1");var r=document.documentElement,m=document.querySelector('meta[name="theme-color"]'),c=m&&m.content,end=function(){delete r.dataset.opening;if(m)m.content=c};r.dataset.opening="";if(m)m.content="#2450d3";setTimeout(end,1500);addEventListener("pointerdown",end,{once:true})}}catch{}`;
 
 /** The app's opening: the pot is drawn, a coin drops in, and the name rises as a line grows behind it. */
 export function Opening() {

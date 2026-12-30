@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { QuickLink } from "@/components/quick-link";
 import { signedInr } from "@/lib/format";
 import { Badge } from "@/components/badge";
 import type { Holding } from "@/lib/types";
@@ -18,7 +18,7 @@ export function Contribution({ holdings }: { holdings: Holding[] }) {
           const width = (Math.abs(holding.gain) / spread) * 100;
           return (
             <li key={holding.id}>
-              <span className="named"><Badge name={holding.short_name} category={holding.category} /><Link href={`/holding/${holding.id}`}>{holding.short_name}</Link></span>
+              <span className="named"><Badge name={holding.short_name} category={holding.category} /><QuickLink href={`/holding/${holding.id}`}>{holding.short_name}</QuickLink></span>
               <div className="bar-track"><i className={holding.gain >= 0 ? "up" : "down"} style={{ left: `${holding.gain >= 0 ? zero : zero - width}%`, width: `${Math.max(width, 0.4)}%` }} /><em style={{ left: `${zero}%` }} /></div>
               <strong className={`money ${holding.gain >= 0 ? "up" : "down"}`}>{signedInr(holding.gain)}</strong>
             </li>

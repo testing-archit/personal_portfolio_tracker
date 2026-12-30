@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { QuickLink } from "@/components/quick-link";
 import { signedPercent } from "@/lib/format";
 import type { Tick } from "@/lib/live";
 import { tickerSlug } from "@/lib/tickers";
@@ -75,7 +75,7 @@ export function LiveBoard({ initial }: { initial: Tick[] }) {
           <ul className="board">
             {[...ticks.values()].filter((tick) => tick.group === group).map((tick) => (
               <li key={tick.id} className={tick.change >= 0 ? "up" : "down"}>
-                <p className="tick-name"><Link href={`/live/${tickerSlug(tick.name)}`}>{tick.name}</Link><span>{signedPercent(tick.change)}</span></p>
+                <p className="tick-name"><QuickLink href={`/live/${tickerSlug(tick.name)}`}>{tick.name}</QuickLink><span>{signedPercent(tick.change)}</span></p>
                 <p className="tick-price"><span key={tick.price} className={tick.went}>{tick.prefix}{level.format(tick.price)}</span></p>
                 <Line points={tick.line} />
                 <time dateTime={new Date(tick.time).toISOString()} suppressHydrationWarning>{ago(tick.time, now ?? tick.time + 3_600_001)}{tick.month ? <span>Past month</span> : null}</time>

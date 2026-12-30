@@ -1,10 +1,10 @@
 # Poonji prices and Telegram summary. The server clock is UTC: this is every 30 minutes from
 # 7:30 pm to 1:00 am India time, when fund houses publish NAVs, and once at 8:10 am for late ones.
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-*/30 14-18 * * * root flock -n /run/folio-prices.lock python3 /srv/folio/prices.py >> /var/log/folio-prices.log 2>&1
-0,30 19 * * * root flock -n /run/folio-prices.lock python3 /srv/folio/prices.py >> /var/log/folio-prices.log 2>&1
+*/30 14-18 * * * root flock -n /run/folio-prices.lock nice -n 19 python3 /srv/folio/prices.py >> /var/log/folio-prices.log 2>&1
+0,30 19 * * * root flock -n /run/folio-prices.lock nice -n 19 python3 /srv/folio/prices.py >> /var/log/folio-prices.log 2>&1
 # Funds added in the app get their history and details within minutes.
-5-55/10 * * * * root flock -n /run/folio-prices.lock python3 /srv/folio/prices.py new >> /var/log/folio-prices.log 2>&1
-40 2 * * * root flock -n /run/folio-prices.lock python3 /srv/folio/prices.py >> /var/log/folio-prices.log 2>&1
+5-55/10 * * * * root flock -n /run/folio-prices.lock nice -n 19 python3 /srv/folio/prices.py new >> /var/log/folio-prices.log 2>&1
+40 2 * * * root flock -n /run/folio-prices.lock nice -n 19 python3 /srv/folio/prices.py >> /var/log/folio-prices.log 2>&1
 # GIFT Nifty's price each minute, for its chart: NSE doesn't publish the past ones.
 * * * * * root flock -n /run/folio-gift.lock timeout 50 python3 /srv/folio/gift.py >> /var/log/folio-prices.log 2>&1

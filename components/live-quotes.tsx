@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { QuickLink } from "@/components/quick-link";
 import { useEffect, useState } from "react";
 import { signedPercent } from "@/lib/format";
 import type { Quote } from "@/lib/market";
@@ -31,7 +31,7 @@ export function LiveQuotes({ initial, open }: { initial: Quote[]; open?: boolean
         const moved = before === undefined || before === quote.price ? undefined : quote.price > before ? "went-up" : "went-down";
         return (
           <div key={quote.name}>
-            <dt>{quote.live ? <i className="live-dot" /> : null}{open ? <Link href={`/live/${tickerSlug(quote.name)}`} tabIndex={copy ? -1 : undefined}>{quote.name}</Link> : quote.name}</dt>
+            <dt>{quote.live ? <i className="live-dot" /> : null}{open ? <QuickLink href={`/live/${tickerSlug(quote.name)}`} tabIndex={copy ? -1 : undefined}>{quote.name}</QuickLink> : quote.name}</dt>
             <dd><span key={quote.price} className={moved}>{quote.prefix}{level.format(quote.price)}</span> <small className={quote.change >= 0 ? "up" : "down"}>{signedPercent(quote.change)}</small></dd>
           </div>
         );

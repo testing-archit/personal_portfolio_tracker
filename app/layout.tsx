@@ -30,8 +30,10 @@ const applyTheme = 'try{if(localStorage.getItem("folio-theme")==="light")documen
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const language = (await cookies()).get("folio-language")?.value === "hi" ? "hi" : "en";
+  // For components/worker.tsx: which version this page is, and when it was made.
+  const made = { "data-build": process.env.BUILD_SHA ?? "dev", "data-made": new Date().getTime() };
   return (
-    <html data-theme="dark" lang={language === "hi" ? "hi" : "en-IN"} className={font.variable} suppressHydrationWarning>
+    <html {...made} data-theme="dark" lang={language === "hi" ? "hi" : "en-IN"} className={font.variable} suppressHydrationWarning>
       <body><script dangerouslySetInnerHTML={{ __html: applyTheme + ";" + startOpening }} /><Opening /><Worker /><LanguageProvider language={language}><ToastProvider>{children}</ToastProvider></LanguageProvider></body>
     </html>
   );

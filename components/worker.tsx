@@ -26,7 +26,7 @@ export function Worker() {
     navigator.serviceWorker?.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
     let left = 0;
     let outdated = false;
-    let version = ""; // The one running when this page opened.
+    let version = document.documentElement.dataset.build ?? "";
     async function check() {
       if (document.hidden || !navigator.onLine) return;
       if (!outdated) {
@@ -34,7 +34,15 @@ export function Worker() {
         version ||= now;
         outdated = Boolean(now) && now !== version;
       }
-      if (outdated && !busy()) location.reload();
+      if (outdated && !busy()) { await forgetPages(); location.reload(); }
+    }
+    // The app opens with the page saved last time, then brings its figures up to date. Not twice in
+    // a row: on a failing connection that would go round in circles.
+    const age = Math.abs(Date.now() - Number(document.documentElement.dataset.made));
+    const last = Number(sessionStorage.getItem("folio-renewed"));
+    if (age > 10_000 && navigator.onLine && Date.now() - last > 15_000) {
+      sessionStorage.setItem("folio-renewed", String(Date.now()));
+      router.refresh();
     }
     function onView() {
       if (document.hidden) { left = Date.now(); return; }
@@ -55,4 +63,4 @@ export function Worker() {
 }
 
 /** Forgets pages kept for offline use; for signing out. */
-export const forgetPages = () => globalThis.caches?.delete("pages-1");
+export const forgetPages = async () => { for (const name of (await globalThis.caches?.keys()) ?? []) if (name.startsWith("pages-")) await caches.delete(name); };

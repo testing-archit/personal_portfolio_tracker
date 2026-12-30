@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { QuickLink } from "@/components/quick-link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChevronDown, ChevronRight, ChevronUp, Search } from "lucide-react";
@@ -58,7 +58,7 @@ export function Holdings({ holdings, quiet }: { holdings: Holding[]; quiet?: boo
             const move = holding.lastMove;
             return (
               <tr key={holding.id} className="row" style={{ "--i": i } as React.CSSProperties} onClick={() => router.push(`/holding/${holding.id}`)}>
-                <td><div className="named"><Badge name={holding.short_name} category={holding.category} /><span><Link href={`/holding/${holding.id}`} onClick={(event) => event.stopPropagation()}>{holding.short_name}</Link><small>{holding.category}</small></span></div></td>
+                <td><div className="named"><Badge name={holding.short_name} category={holding.category} /><span><QuickLink href={`/holding/${holding.id}`} onClick={(event) => event.stopPropagation()}>{holding.short_name}</QuickLink><small>{holding.category}</small></span></div></td>
                 <td className="c-trend"><Sparkline trend={holding.trend} base={holding.averagePrice} /></td>
                 <td className="c-price">{holding.averagePrice ? inrExact.format(holding.averagePrice) : "Unknown"}</td>
                 <td className="c-price">{holding.price ? inrExact.format(holding.price) : "Unknown"}<small>{holding.priceDate ? shortDate(holding.priceDate) : ""}</small></td>

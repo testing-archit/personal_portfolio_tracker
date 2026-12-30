@@ -3,7 +3,8 @@ import { ArrowLeft } from "lucide-react";
 import { Header } from "@/components/header";
 import { LiveBoard } from "@/components/live-board";
 import { Unavailable } from "@/components/unavailable";
-import { loadTicks } from "@/lib/live";
+import { drawFrom, loadTicks, snapshot } from "@/lib/live";
+import { giftDay } from "@/lib/ticker-history";
 import { loadPortfolio } from "@/lib/load";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,7 +12,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Live markets" };
 
 export default async function LivePage() {
-  const [portfolio, ticks] = await Promise.all([loadPortfolio(await createClient()), loadTicks()]);
+  const supabase = await createClient();
+  const [portfolio, , gift] = await Promise.all([loadPortfolio(supabase), loadTicks(), giftDay(supabase)]);
+  drawFrom("GIFT", gift);
+  const ticks = snapshot();
   if (!portfolio) return <Unavailable />;
   return (
     <main className="shell">

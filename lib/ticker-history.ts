@@ -26,13 +26,17 @@ export function giftHistory(fine: Moment[], daily: Moment[]): TickerHistory {
   return { lines: Object.fromEntries(shown), day: day.length > 2 && high > low ? [low, high] : null, year: null, before: null };
 }
 
+async function saved(supabase: SupabaseClient, id: string, days: number, step: string) {
+  const { data, error } = await supabase.rpc("tick_line", { name: id, since: new Date(Date.now() - days * 86_400_000).toISOString(), step });
+  if (error) console.error(`tick_line: ${error.message}`);
+  return (data ?? []) as Moment[];
+}
+
+/** GIFT Nifty's last day, for the small line on its tile. */
+export const giftDay = async (supabase: SupabaseClient) => (await saved(supabase, "GIFT", 1, "10 minutes")).map(([, price]) => price);
+
 async function savedHistory(supabase: SupabaseClient, id: string) {
-  const line = async (days: number, step: string) => {
-    const { data, error } = await supabase.rpc("tick_line", { name: id, since: new Date(Date.now() - days * 86_400_000).toISOString(), step });
-    if (error) console.error(`tick_line: ${error.message}`);
-    return (data ?? []) as Moment[];
-  };
-  const [fine, daily] = await Promise.all([line(8, "5 minutes"), line(366, "1 day")]);
+  const [fine, daily] = await Promise.all([saved(supabase, id, 8, "5 minutes"), saved(supabase, id, 366, "1 day")]);
   return giftHistory(fine, daily);
 }
 

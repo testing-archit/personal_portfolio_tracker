@@ -469,17 +469,17 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 
 /* Opening of the Home Screen app. Transforms and opacity only, so it stays smooth while the page loads. */
 .opening { display: none; }
-[data-opening] .opening { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden; background: #2450d3; color: #fff; animation: opening-end 0.45s 2.45s cubic-bezier(0.6, 0, 0.8, 0.3) forwards; }
+[data-opening] .opening { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden; background: #2450d3; color: #fff; animation: opening-end 0.225s 1.225s cubic-bezier(0.6, 0, 0.8, 0.3) forwards; }
 [data-opening] body { overflow: hidden; }
 .opening-mark { position: relative; display: grid; justify-items: center; margin-bottom: 8vh; }
-.opening-mark svg { width: 148px; height: 148px; overflow: visible; animation: opening-dip 0.4s 0.98s cubic-bezier(0.3, 0, 0.3, 1); }
-.opening .pot { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 0.56; animation: opening-draw 0.6s cubic-bezier(0.5, 0, 0.2, 1) backwards; }
-.opening .coin { animation: opening-coin 0.85s 0.5s backwards; }
-.opening .ripple { fill: none; stroke: #f6b93b; stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: opening-ripple 0.8s 1s ease-out; }
+.opening-mark svg { width: 148px; height: 148px; overflow: visible; animation: opening-dip 0.2s 0.49s cubic-bezier(0.3, 0, 0.3, 1); }
+.opening .pot { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 0.56; animation: opening-draw 0.3s cubic-bezier(0.5, 0, 0.2, 1) backwards; }
+.opening .coin { animation: opening-coin 0.425s 0.25s backwards; }
+.opening .ripple { fill: none; stroke: #f6b93b; stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: opening-ripple 0.4s 0.5s ease-out; }
 .opening-mark p { display: flex; font-size: 52px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; overflow: hidden; }
-.opening-mark p span { animation: opening-rise 0.5s calc(1.1s + var(--i) * 45ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-.opening-mark small { font-size: 18px; font-weight: 500; opacity: 0.85; animation: opening-in 0.4s 1.55s backwards; }
-.opening-line { position: absolute; inset: auto 0 0; width: 100%; height: 42vh; animation: reveal 1.3s 1s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+.opening-mark p span { animation: opening-rise 0.25s calc(0.55s + var(--i) * 22.5ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.opening-mark small { font-size: 18px; font-weight: 500; opacity: 0.85; animation: opening-in 0.2s 0.775s backwards; }
+.opening-line { position: absolute; inset: auto 0 0; width: 100%; height: 42vh; animation: reveal 0.65s 0.5s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
 .opening-line .fill { fill: rgb(255 255 255 / 0.08); }
 .opening-line .edge { fill: none; stroke: rgb(255 255 255 / 0.4); stroke-width: 2.5; stroke-linejoin: round; }
 @keyframes opening-draw { from { stroke-dashoffset: 0.56; opacity: 0; } 10% { opacity: 1; } }
@@ -719,7 +719,7 @@ dialog::backdrop { background: rgb(16 24 40 / 0.45); }
   .menu { right: 12px; }
   .topbar { padding-top: env(safe-area-inset-top); }
   .topbar nav { position: fixed; inset: auto 0 0; z-index: 10; justify-content: space-around; gap: 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--rule); background: var(--card); }
-  .topbar nav a { flex: 1; flex-direction: column; gap: 2px; padding: 8px 0 7px; border: 0; font-size: 11px; }
+  .topbar nav a { flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 0 7px; border: 0; font-size: 11px; white-space: nowrap; }
   .topbar nav svg { display: block; }
   footer { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   .toasts { bottom: calc(72px + env(safe-area-inset-bottom)); }
@@ -771,3 +771,8 @@ dialog::backdrop { background: rgb(16 24 40 / 0.45); }
 }
 @media (prefers-reduced-motion: reduce) { .ticker { overflow-x: auto; } .ticker dl[aria-hidden] { display: none; } *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
 @media print { .topbar, .ticker, .tools, .chart-tools, .toasts, .page-head .back, .button, .link-button, .row-actions { display: none !important; } .privacy-on .money { filter: none; } body { background: #fff; } }
+
+/* Six places in the menu, with larger text on. */
+@media (max-width: 1240px) { [data-large] .topbar nav { gap: 14px; } [data-large] .topbar nav a { font-size: 14px; } }
+@media (max-width: 760px) { [data-large] .topbar nav { gap: 0; } [data-large] .topbar nav a { font-size: 11px; } }
+@media (max-width: 370px) { [data-large] .topbar nav a { font-size: 9px; } [data-large] .topbar .bar { gap: 6px; } }

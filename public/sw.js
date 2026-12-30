@@ -1,5 +1,5 @@
-// Shows notifications, and keeps the last pages seen so the app opens without a connection.
-const PAGES = "pages-1", FILES = "files-1";
+// Shows notifications, and keeps the last pages seen so the app opens at once, even without a connection.
+const PAGES = "pages-2", FILES = "files-1";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil((async () => {
@@ -28,19 +28,34 @@ self.addEventListener("notificationclick", (event) => {
 
 const sorry = () => new Response("<!doctype html><meta name=viewport content='width=device-width'><title>Poonji</title><body style='display:grid;place-content:center;height:100vh;margin:0;background:#0e1116;color:#e8eaee;font:16px system-ui;text-align:center'><h1 style='font-size:20px'>You're offline</h1><p>This page hasn't been opened on this device yet.</p>", { headers: { "content-type": "text/html" } });
 
-async function page(request) {
+/** Fetches a page and keeps it for next time. */
+async function renew(request, cache, key) {
+  const response = await fetch(request);
+  // Being sent to the sign-in page means nobody is signed in: keep nothing.
+  if (response.type === "opaqueredirect" || new URL(response.url).pathname === "/login") await caches.delete(PAGES);
+  else if (response.ok && !response.redirected && !/^\/(share|join)\//.test(key)) await cache.put(key, response.clone());
+  return response;
+}
+
+async function page(event) {
+  const { request } = event;
   const cache = await caches.open(PAGES);
   // These two show different things at the same address, depending on what follows it.
   const { pathname, search } = new URL(request.url);
   const key = /^\/(recap|compare)$/.test(pathname) ? pathname + search : pathname;
+  const known = await cache.match(key);
+  const fresh = renew(request, cache, key);
+  // The saved page shows at once and then updates itself (components/worker.tsx). Reloading, or
+  // coming back after three days, waits for a new one.
+  const age = known ? Date.now() - Date.parse(known.headers.get("date") ?? 0) : Infinity;
+  if (known && age < 259_200_000 && !/^(reload|no-cache|no-store)$/.test(request.cache)) {
+    event.waitUntil(fresh.catch(() => {}));
+    return known;
+  }
   try {
-    const response = await fetch(request);
-    // Being sent to the sign-in page means nobody is signed in: keep nothing.
-    if (new URL(response.url).pathname === "/login") await caches.delete(PAGES);
-    else if (response.ok && !response.redirected && !/^\/(share|join)\//.test(key)) await cache.put(key, response.clone());
-    return response;
+    return await fresh;
   } catch {
-    return (await cache.match(key)) ?? (await cache.match("/")) ?? sorry();
+    return known ?? (await cache.match("/")) ?? sorry();
   }
 }
 
@@ -61,6 +76,6 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin) return;
-  if (request.mode === "navigate") event.respondWith(page(request));
+  if (request.mode === "navigate") event.respondWith(page(event));
   else if (/^\/(_next\/static|amc)\//.test(url.pathname)) event.respondWith(file(request));
 });

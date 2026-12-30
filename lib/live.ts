@@ -29,6 +29,12 @@ function put(id: string, next: { price: number; change: number; time: number; li
   feed.ticks.set(id, { id, name: about[1], group: about[2], prefix: about[3] ?? "", price: next.price, change: next.change, time: next.time, line, month: next.month ?? now?.month });
 }
 
+/** Gives a price its line for today when the feed has only just started; Yahoo's come with one, GIFT Nifty's doesn't. */
+export function drawFrom(id: string, saved: number[]) {
+  const tick = feed.ticks.get(id);
+  if (tick && saved.length > tick.line.length) feed.ticks.set(id, { ...tick, line: [...thin(saved), tick.price] });
+}
+
 type Spark = Record<string, { timestamp?: number[] | null; close?: (number | null)[] | null; fulldayPrice?: number; fulldayChangePercent?: number }>;
 type Chart = { chart: { result: { meta: { regularMarketPrice: number; regularMarketTime: number }; indicators: { quote: { close?: (number | null)[] }[] } }[] } };
 

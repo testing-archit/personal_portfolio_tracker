@@ -17,31 +17,22 @@ export async function assemble(supabase: SupabaseClient, { funds, etfs, sales }:
 
 /** Everything the pages need, or null when the database can't be read. */
 export async function loadPortfolio(supabase: SupabaseClient) {
-  const [funds, etfs, sales, goals, sips, settings, link, notices] = await Promise.all([
-    supabase.from("funds").select("*"),
-    supabase.from("etfs").select("*"),
-    supabase.from("sales").select("id,instrument,sale_date,units,price"),
-    supabase.from("goals").select("id,name,target_amount,target_date,instruments").order("target_date"),
-    supabase.from("sips").select("*").order("created_at"),
-    supabase.from("settings").select("data").maybeSingle(),
-    supabase.from("telegram_links").select("chat_id").maybeSingle(),
-    supabase.from("notices").select("id,title,body,link,created_at,seen_at").not("key", "like", "day:%").order("created_at", { ascending: false }).limit(20),
-  ]);
+  const { data, error } = await supabase.rpc("my_portfolio");
   // A failed query must never look like an empty portfolio: that would invite adding
   // everything again on top of data that is still there.
-  const problem = funds.error ?? etfs.error ?? sales.error;
-  if (problem) {
-    console.error("loadPortfolio:", problem.message);
+  if (error || !data) {
+    console.error("loadPortfolio:", error?.message ?? "empty reply");
     return null;
   }
+  const mine = data as Raw & { goals: Goal[]; sips: Sip[]; settings: Settings | null; telegram: boolean; notices: Notice[] };
   return {
-    ...(await assemble(supabase, { funds: funds.data, etfs: etfs.data, sales: sales.data } as Raw)),
-    goals: (goals.data ?? []) as Goal[],
-    sips: (sips.data ?? []) as Sip[],
-    settings: (settings.data?.data ?? {}) as Settings,
-    notices: (notices.data ?? []) as Notice[],
+    ...(await assemble(supabase, mine)),
+    goals: mine.goals,
+    sips: mine.sips,
+    settings: mine.settings ?? {},
+    notices: mine.notices,
     pushKey: process.env.VAPID_PUBLIC_KEY || null,
-    telegram: (!process.env.TELEGRAM_BOT_TOKEN ? "unavailable" : link.data?.chat_id ? "on" : "off") as "unavailable" | "off" | "on",
+    telegram: (!process.env.TELEGRAM_BOT_TOKEN ? "unavailable" : mine.telegram ? "on" : "off") as "unavailable" | "off" | "on",
   };
 }
 

@@ -74,7 +74,7 @@ export function PortfolioControls({ holdings, telegram, settings, pushKey }: Pro
       <button className="icon-button" popoverTarget="more-menu" aria-label="More" title="More"><MoreVertical size={18} /></button>
       <div id="more-menu" className="menu" popover="auto" ref={menu}>
         <button onClick={() => startRefresh(() => router.refresh())}><RefreshCw className={refreshing ? "spin" : ""} size={16} />Refresh prices</button>
-        <Link href="/live" onClick={choose(() => {})}><Activity size={16} />Live markets</Link>
+        {holdings.length ? null : <Link href="/live" onClick={choose(() => {})}><Activity size={16} />Live markets</Link>}
         <Link href="/compare" onClick={choose(() => {})}><Scale size={16} />Compare funds</Link>
         <button onClick={choose(() => setDialog("import"))}><FileUp size={16} />Import statement</button>
         {holdings.length ? <button onClick={choose(() => exportCsv(holdings))}><Download size={16} />Export to CSV</button> : null}
