@@ -19,15 +19,19 @@ test("reads purchases and adds stamp duty to their cost", () => {
   const { funds, problem } = parseStatement(`${LARGE}\nClosing Unit Balance: 121.869 NAV on 30-Dec-2026: INR 122.66 Total Cost Value: 15,000.00`.split("\n"));
   assert.equal(problem, null);
   assert.equal(funds.length, 1);
-  assert.deepEqual(funds[0], { isin: "INF109K016L0", name: "ICICI Prudential Large Cap Fund - Direct Plan - Growth", units: 121.869, problem: null, purchases: [{ date: "2026-08-04", amount: 10000, units: 81.869 }, { date: "2026-09-04", amount: 5000, units: 40 }] });
+  assert.deepEqual(funds[0], { isin: "INF109K016L0", name: "ICICI Prudential Large Cap Fund - Direct Plan - Growth", units: 121.869, problem: null, purchases: [{ date: "2026-08-04", amount: 10000, units: 81.869 }, { date: "2026-09-04", amount: 5000, units: 40 }], sales: [] });
 });
 
-test("takes units sold from the oldest purchase", () => {
+test("keeps sales next to the purchases they came from", () => {
   const { funds } = parseStatement(`${LARGE}\n10-Oct-2026 Redemption less TDS, STT (12,000.00) (91.869) 130.62 30.000\n10-Oct-2026 *** STT Paid *** 0.12\nClosing Unit Balance: 30.000`.split("\n"));
   assert.equal(funds[0].problem, null);
-  assert.equal(funds[0].purchases.length, 1);
-  assert.equal(funds[0].purchases[0].date, "2026-09-04");
-  assert.ok(Math.abs(funds[0].purchases[0].units - 30) < 0.001 && Math.abs(funds[0].purchases[0].amount - 3750) < 0.01);
+  assert.equal(funds[0].purchases.length, 2);
+  assert.deepEqual(funds[0].sales, [{ date: "2026-10-10", units: 91.869, price: 130.62 }]);
+});
+
+test("refuses a fund that sold more than it had", () => {
+  const { funds } = parseStatement(`${LARGE}\n10-Oct-2026 Redemption (12,000.00) (200.000) 130.62 0.000\nClosing Unit Balance: 1.000`.split("\n"));
+  assert.match(funds[0].problem!, /add up/);
 });
 
 test("refuses a fund whose lines don't add up", () => {

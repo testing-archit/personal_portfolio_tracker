@@ -53,11 +53,11 @@ export function ImportStatement({ onClose }: { onClose: () => void }) {
           {funds.map((fund) => (
             <li key={fund.isin || fund.name}>
               <label><input type="checkbox" checked={!fund.problem && !skipped.has(fund.isin)} disabled={!!fund.problem} onChange={() => setSkipped((now) => { const next = new Set(now); if (!next.delete(fund.isin)) next.add(fund.isin); return next; })} />
-                <span><strong>{fund.name}</strong>{fund.problem ? <small className="down">{fund.problem}</small> : <small>{fund.purchases.length} purchase{fund.purchases.length === 1 ? "" : "s"}, {fund.units.toLocaleString("en-IN", { maximumFractionDigits: 3 })} units, <span className="money">{inr.format(fund.purchases.reduce((sum, purchase) => sum + purchase.amount, 0))}</span></small>}</span></label>
+                <span><strong>{fund.name}</strong>{fund.problem ? <small className="down">{fund.problem}</small> : <small>{fund.purchases.length} purchase{fund.purchases.length === 1 ? "" : "s"}{fund.sales.length ? ` and ${fund.sales.length} sale${fund.sales.length === 1 ? "" : "s"}` : ""}, {fund.units.toLocaleString("en-IN", { maximumFractionDigits: 3 })} units, <span className="money">{inr.format(fund.purchases.reduce((sum, purchase) => sum + purchase.amount, 0))} paid in</span></small>}</span></label>
             </li>
           ))}
         </ul>
-        <div className="form-actions"><button className="quiet-button" onClick={onClose}>Cancel</button><button className="button" disabled={pending || !chosen.length} onClick={() => run(() => importStatement(chosen.map(({ isin, name, purchases }) => ({ isin, name, purchases }))), onClose)}>{pending ? <Loader2 size={16} className="spin" /> : null}Import {chosen.length} fund{chosen.length === 1 ? "" : "s"}</button></div>
+        <div className="form-actions"><button className="quiet-button" onClick={onClose}>Cancel</button><button className="button" disabled={pending || !chosen.length} onClick={() => run(() => importStatement(chosen.map(({ isin, name, purchases, sales }) => ({ isin, name, purchases, sales }))), onClose)}>{pending ? <Loader2 size={16} className="spin" /> : null}Import {chosen.length} fund{chosen.length === 1 ? "" : "s"}</button></div>
       </>}
     </Dialog>
   );

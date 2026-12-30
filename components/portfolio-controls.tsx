@@ -6,18 +6,13 @@ import { useRouter } from "next/navigation";
 import { logout } from "@/app/actions";
 import { ImportStatement } from "@/components/import-statement";
 import { TelegramSummary } from "@/components/telegram-summary";
+import { download } from "@/lib/download";
 import type { Holding } from "@/lib/types";
 
 function exportCsv(holdings: Holding[]) {
   const header = ["Holding", "Type", "Category", "AMFI code or symbol", "Bought", "Units", "Price paid", "Invested", "Latest price", "Price date", "Current value", "Gain", "Return %"];
   const rows = holdings.flatMap((holding) => holding.purchases.map((purchase) => [holding.name, holding.instrumentType === "etf" ? "ETF" : "Mutual fund", holding.category, holding.code, purchase.date ?? "", purchase.units?.toFixed(4) ?? "", purchase.price ?? "", purchase.amount, holding.price ?? "", holding.priceDate ?? "", purchase.value.toFixed(2), (purchase.value - purchase.amount).toFixed(2), ((purchase.value / purchase.amount - 1) * 100).toFixed(2)]));
-  const csv = [header, ...rows].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `folio-${new Date().toISOString().slice(0, 10)}.csv`;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  download(`poonji-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
 }
 
 type Props = { holdings: Holding[]; telegram: "unavailable" | "off" | "on" };

@@ -15,7 +15,7 @@ const CHARGE = new RegExp(`^${DATE}\\s+.*stamp duty.*?\\s(${NUMBER})$`, "i");
 const toNumber = (value: string) => (/^\(|^-/.test(value) ? -1 : 1) * Number(value.replace(/[(),-]/g, ""));
 const toDate = (day: string, month: string, year: string) => `${year}-${String(MONTHS.indexOf(month.toLowerCase()) + 1).padStart(2, "0")}-${day}`;
 
-type Folio = { isin: string; name: string; opening: number; closing: number | null; lots: { date: string; amount: number; units: number }[]; odd: boolean };
+type Folio = { isin: string; name: string; opening: number; closing: number | null; lots: { date: string; amount: number; units: number }[]; sales: { date: string; units: number; price: number }[]; odd: boolean };
 
 export function parseStatement(lines: string[]): Parsed {
   const folios: Folio[] = [];
@@ -30,7 +30,7 @@ export function parseStatement(lines: string[]): Parsed {
       const isin = joined.replace(/\s/g, "").match(/ISIN:?(INF[A-Z0-9]{9})/i)?.[1]?.toUpperCase() ?? "";
       const title = heading.findLast((part) => /ISIN/i.test(part)) ?? "";
       const name = title.replace(/\(?\s*-?\s*ISIN.*$/i, "").replace(/^[A-Z0-9]{2,12}\s*-\s*/, "").replace(/\((non-)?demat\)/i, "").replace(/[\s-]+$/, "").trim();
-      folio = { isin, name: name || "Unnamed fund", opening: toNumber(opening[1]), closing: null, lots: [], odd: false };
+      folio = { isin, name: name || "Unnamed fund", opening: toNumber(opening[1]), closing: null, lots: [], sales: [], odd: false };
       folios.push(folio);
       heading = [];
       continue;
@@ -47,22 +47,14 @@ export function parseStatement(lines: string[]): Parsed {
     }
     const trade = line.match(TRADE);
     if (trade) {
-      const [, day, month, year, , amountText, unitsText] = trade;
+      const [, day, month, year, , amountText, unitsText, priceText] = trade;
       const amount = toNumber(amountText);
       const units = toNumber(unitsText);
       if (units > 0) folio.lots.push({ date: toDate(day, month, year), amount, units });
       else {
-        // Units sold come out of the oldest purchases first, as they do for tax.
-        let left = -units;
-        while (left > 0.0005 && folio.lots.length) {
-          const oldest = folio.lots[0];
-          const taken = Math.min(left, oldest.units);
-          oldest.amount *= 1 - taken / oldest.units;
-          oldest.units -= taken;
-          left -= taken;
-          if (oldest.units < 0.0005) folio.lots.shift();
-        }
-        if (left > 0.0005) folio.odd = true;
+        const held = folio.lots.reduce((sum, lot) => sum + lot.units, 0) - folio.sales.reduce((sum, sale) => sum + sale.units, 0);
+        if (-units > held + 0.0005) folio.odd = true;
+        else if (units < 0) folio.sales.push({ date: toDate(day, month, year), units: -units, price: toNumber(priceText) });
       }
       continue;
     }
@@ -74,11 +66,11 @@ export function parseStatement(lines: string[]): Parsed {
   const byIsin = new Map<string, ParsedFund>();
   for (const item of folios) {
     if (item.closing !== null && item.closing < 0.0005) continue; // Fully sold.
-    const units = item.lots.reduce((sum, lot) => sum + lot.units, 0);
+    const units = item.lots.reduce((sum, lot) => sum + lot.units, 0) - item.sales.reduce((sum, sale) => sum + sale.units, 0);
     // The statement's own closing balance is the check that every line was read correctly.
     const problem = !item.isin ? "The statement doesn't show its ISIN."
       : item.opening > 0.0005 ? "You bought some before this statement begins. Request one that starts earlier."
-      : item.odd || item.closing === null || Math.abs(units - item.closing) > 0.002 || item.lots.some((lot) => lot.amount <= 0) ? "Its transactions don't add up to its closing balance."
+      : item.odd || item.closing === null || Math.abs(units - item.closing) > 0.002 || item.lots.some((lot) => lot.amount <= 0) || item.sales.some((sale) => sale.price <= 0) ? "Its transactions don't add up to its closing balance."
       : null;
     const key = item.isin || `${item.name}${byIsin.size}`;
     const known = byIsin.get(key);
@@ -87,6 +79,7 @@ export function parseStatement(lines: string[]): Parsed {
       name: known?.name ?? item.name,
       units: (known?.units ?? 0) + (item.closing ?? units),
       purchases: [...(known?.purchases ?? []), ...item.lots].sort((a, b) => a.date.localeCompare(b.date)),
+      sales: [...(known?.sales ?? []), ...item.sales].sort((a, b) => a.date.localeCompare(b.date)),
       problem: known?.problem ?? problem,
     });
   }

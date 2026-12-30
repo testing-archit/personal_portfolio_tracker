@@ -52,7 +52,7 @@ test("money added is never counted as a gain", () => {
 
 test("the index comparison buys on the same days", () => {
   const nifty = [{ date: "2026-01-01", price: 100 }, { date: "2026-01-02", price: 200 }];
-  const result = getNiftyComparison([{ date: "2026-01-01", value: 0, invested: 1000 }, { date: "2026-01-02", value: 0, invested: 3000 }], nifty)!;
+  const result = getNiftyComparison([{ date: "2026-01-01", value: 0, invested: 1000, net: 1000 }, { date: "2026-01-02", value: 0, invested: 3000, net: 3000 }], nifty)!;
   assert.deepEqual(result, [1000, 4000]);
 });
 

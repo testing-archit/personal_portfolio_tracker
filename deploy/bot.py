@@ -152,20 +152,21 @@ def answer(token, chat, text, message=None):
         return reply.show("Disconnected. You won't get any more summaries. To connect again, use Evening summary in Poonji's menu.", OPEN)
 
     lots, prices = folio.load_person(user)
-    if not lots:
+    held = [l for l in lots if not l.get("sold")]
+    if not held:
         return reply.show("There are no holdings in your Poonji yet. Add one there and it will show up here.")
     if action == "holdings":
-        return reply.show("Which one?", holdings_menu(lots))
+        return reply.show("Which one?", holdings_menu(held))
     fund = re.fullmatch(r"fund:((?:mf|etf):[A-Z0-9&_-]{1,30}):(\d{1,4})", action)
-    instrument, days = (fund[1], int(fund[2])) if fund else (None if message is not None or text.startswith("/") else find(lots, text), 365)
-    if instrument and any(l["instrument"] == instrument for l in lots):
+    instrument, days = (fund[1], int(fund[2])) if fund else (None if message is not None or text.startswith("/") else find(held, text), 365)
+    if instrument and any(l["instrument"] == instrument for l in held):
         details = next(iter(rows(f"select data from public.fund_details where key = '{instrument}'")), {}).get("data") or {}
         category = (details.get("category") or "").replace("'", "''")
         peers = next(iter(rows(f"select data from public.fund_details where key = 'category:{category}'")), {}).get("data") if category else None
-        view = fund_view(lots, prices, instrument, days, details, peers)
-        return reply.show(view[0], view[2], view[1]) if view else reply.show("There are no prices for this one yet. They usually arrive by tomorrow morning.", holdings_menu(lots))
+        view = fund_view(held, prices, instrument, days, details, peers)
+        return reply.show(view[0], view[2], view[1]) if view else reply.show("There are no prices for this one yet. They usually arrive by tomorrow morning.", holdings_menu(held))
     if message is None and command != "/today":
-        return reply.show("I couldn't match that to one of your holdings. Pick one below, or tap a command.", holdings_menu(lots))
+        return reply.show("I couldn't match that to one of your holdings. Pick one below, or tap a command.", holdings_menu(held))
     chart = re.fullmatch(r"today:(\d{1,4})", action)
     days = int(chart[1]) if chart else 31
     ready = folio.summary(lots, prices, days or None)

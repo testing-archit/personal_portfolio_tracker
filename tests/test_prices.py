@@ -45,5 +45,27 @@ class Details(unittest.TestCase):
         self.assertEqual(got, {"date": today, "funds": [{"code": "A-GR", "name": "A", "1": 5, "3": None, "5": None}]})
 
 
+
+class Sips(unittest.TestCase):
+    SIP = {"start_date": "2026-01-31", "end_date": None, "last_added": None, "amount": 1000, "step_up": 10}
+
+    def test_each_month_waits_for_its_nav(self):
+        points = [(date(2026, 2, 2), 10.0), (date(2026, 2, 27), 11.0), (date(2026, 3, 2), 12.0)]
+        found = prices.instalments(self.SIP, points, date(2026, 3, 31))
+        self.assertEqual([(str(due), str(when)) for due, when, _, _ in found], [("2026-01-31", "2026-02-02"), ("2026-02-28", "2026-03-02")])
+
+    def test_yearly_increase_and_what_was_already_added(self):
+        points = [(date(2027, 2, 1), 10.0)]
+        self.assertEqual([a for *_, a in prices.instalments(dict(self.SIP, last_added="2026-12-31"), points, date(2027, 2, 1))], [1100.0])
+        self.assertEqual(prices.instalments(dict(self.SIP, last_added="2026-12-31", end_date="2027-01-01"), points, date(2027, 2, 1)), [])
+
+
+class Sales(unittest.TestCase):
+    def test_oldest_units_go_first(self):
+        lots = [dict(instrument="mf:1", name="A", date=d, amount=1000, units=100, price=10) for d in ("2026-02-01", "2026-01-01")]
+        done = prices.after_sales(lots, [{"instrument": "mf:1", "sale_date": "2026-03-01", "units": 150, "price": 12}], {})
+        self.assertEqual([(l["date"], round(l["units"]), l.get("sold")) for l in done], [("2026-02-01", 50, None), ("2026-01-01", 100, "2026-03-01"), ("2026-02-01", 50, "2026-03-01")])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -47,7 +47,8 @@ function FundAmounts() {
       </div>
       <label>{monthly ? "Amount each month" : "Amount invested"}<input name="invested_amount" type="number" min="1" step="0.01" placeholder={monthly ? "5000" : "25000"} required autoFocus /></label>
       <label>{monthly ? "First instalment" : "Date you bought"}<input name="purchase_date" type="date" required /></label>
-      {monthly ? <p className="hint wide"><input type="hidden" name="monthly" value="1" />Adds one purchase for every month up to today, using each month&apos;s NAV. Add later instalments as they happen, or import a statement.</p> : <>
+      {monthly ? <><p className="hint wide"><input type="hidden" name="monthly" value="1" />Adds one purchase for every month up to today, using each month&apos;s NAV.</p>
+        <label className="check wide"><input type="checkbox" name="keep" defaultChecked />Add each new instalment on its own when its NAV is out</label></> : <>
         <label>Units (optional)<input name="units" type="number" min="0" step="0.000001" placeholder="Estimated if blank" /></label>
         <label>NAV you paid (optional)<input name="price" type="number" min="0" step="0.0001" placeholder="Estimated if blank" /></label>
       </>}

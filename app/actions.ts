@@ -4,13 +4,15 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { addMonths, indiaDate } from "@/lib/dates";
+import { loadPortfolio } from "@/lib/load";
 import { guessCategory, shortName } from "@/lib/fund-names";
 import { amfiSchemes } from "@/lib/market";
 import { createClient } from "@/lib/supabase/server";
-import type { Fund, Kind } from "@/lib/types";
+import { buildHoldings } from "@/lib/portfolio";
+import type { Etf, Fund, Kind, Sale, Settings } from "@/lib/types";
 
 /** What the page needs to put removed purchases back. */
-export type Removed = { kind: Kind; rows: Record<string, unknown>[] };
+export type Removed = { kind: Kind; rows: Record<string, unknown>[]; sales?: Record<string, unknown>[] };
 export type Result = { ok: boolean; message: string; undo?: Removed };
 
 const FAILED: Result = { ok: false, message: "That didn't save. Try again in a minute." };
@@ -38,10 +40,10 @@ const number = (form: FormData, name: string) => (text(form, name) ? Number(text
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
 /** The fields shared by adding and editing one purchase, or what's wrong with them. */
-function readPurchase(form: FormData, kind: Kind) {
+function readPurchase(form: FormData, kind: Kind, future = false) {
   const date = text(form, "purchase_date");
   if (date && !isDate(date)) return "Check the date.";
-  if (date > indiaDate()) return "The date can't be in the future.";
+  if (!future && date > indiaDate()) return "The date can't be in the future.";
   const amount = number(form, "invested_amount");
   const units = number(form, "units");
   const price = number(form, "price");
@@ -57,7 +59,8 @@ function readPurchase(form: FormData, kind: Kind) {
 export async function addPurchase(form: FormData): Promise<Result> {
   const { supabase, userId } = await session();
   const kind: Kind = text(form, "kind") === "etf" ? "etf" : "mutual_fund";
-  const purchase = readPurchase(form, kind);
+  const keep = kind === "mutual_fund" && Boolean(form.get("monthly") && form.get("keep"));
+  const purchase = readPurchase(form, kind, keep);
   if (typeof purchase === "string") return { ok: false, message: purchase };
   const code = text(form, "code").toUpperCase();
   if (kind === "etf" ? !/^[A-Z0-9&_-]{1,24}$/.test(code) : !/^\d{1,9}$/.test(code)) return { ok: false, message: kind === "etf" ? "That doesn't look like an NSE symbol." : "Choose a fund first." };
@@ -74,6 +77,20 @@ export async function addPurchase(form: FormData): Promise<Result> {
       rows.push({ ...base, invested_amount: purchase.invested_amount, purchase_date: date, units: null, purchase_nav: null });
     }
     if (rows.length > 1) rows[0] = { ...rows[0], units: null, purchase_nav: null };
+    if (keep) {
+      // The server adds later instalments (deploy/prices.py); these are the ones already past.
+      const past = rows.filter((row) => (row as { purchase_date: string }).purchase_date <= indiaDate());
+      const { data: sip, error } = await supabase.from("sips").insert({ ...base, amount: purchase.invested_amount, start_date: first, last_added: past.length ? addMonths(first, past.length - 1) : null }).select("id").single();
+      if (error) return failed("addSip", error);
+      if (past.length) {
+        const { error: problem } = await supabase.from("funds").insert(past.map((row) => ({ ...row, sip_id: sip.id })));
+        if (problem) {
+          await supabase.from("sips").delete().eq("id", sip.id);
+          return failed("addSip purchases", problem);
+        }
+      }
+      return saved(past.length ? `SIP added with ${past.length} past instalment${past.length === 1 ? "" : "s"}. The rest will be added each month.` : "SIP added. Each instalment will be added when its NAV is out.");
+    }
   }
   const { error } = await supabase.from(table(kind)).insert(rows);
   return error ? failed("addPurchase", error) : saved(rows.length > 1 ? `${rows.length} monthly purchases added` : "Purchase added");
@@ -95,13 +112,91 @@ export async function removePurchases(kind: Kind, ids: string[], what: string): 
   return error ? failed("removePurchases", error) : saved(`${what} removed`, { kind, rows: data });
 }
 
-export async function restorePurchases({ kind, rows }: Removed): Promise<Result> {
+/** Everything recorded about one holding: purchases, including ones since sold, and sales. */
+export async function removeHolding(kind: Kind, code: string, what: string): Promise<Result> {
+  const { supabase } = await session();
+  const { data: rows, error } = await supabase.from(table(kind)).delete().eq(kind === "etf" ? "symbol" : "scheme_code", code).select();
+  if (error) return failed("removeHolding", error);
+  const instrument = `${kind === "etf" ? "etf" : "mf"}:${code}`;
+  const { data: sales } = await supabase.from("sales").delete().eq("instrument", instrument).select();
+  if (kind === "mutual_fund") await supabase.from("sips").update({ paused: true }).eq("scheme_code", code);
+  return saved(`${what} removed`, { kind, rows, sales: sales ?? [] });
+}
+
+/** Whether every recorded sale is covered by units bought on or before its date. */
+function covered(funds: Fund[], etfs: Etf[], sales: Sale[], prices: Parameters<typeof buildHoldings>[2]) {
+  const [holding] = buildHoldings(funds, etfs, prices, sales);
+  const wanted = sales.reduce((sum, sale) => sum + sale.units, 0);
+  const sold = holding?.sold.reduce((sum, item) => sum + item.units, 0) ?? 0;
+  return wanted - sold < 0.001;
+}
+
+export async function addSale(form: FormData): Promise<Result> {
+  const { supabase, userId } = await session();
+  const instrument = text(form, "instrument");
+  const date = text(form, "sale_date");
+  const price = number(form, "price");
+  if (!isDate(date) || date > indiaDate()) return { ok: false, message: "Check the date." };
+  if (!price || !(price > 0)) return { ok: false, message: "Enter the price you sold at." };
+  const portfolio = await loadPortfolio(supabase);
+  const holding = portfolio?.all.find((item) => item.instrument === instrument);
+  if (!portfolio || !holding) return { ok: false, message: "That holding isn't there any more. Refresh the page." };
+  const units = form.get("everything") ? holding.purchases.reduce((sum, purchase) => sum + ((purchase.date ?? "") <= date ? (purchase.units ?? 0) : 0), 0) : number(form, "units");
+  if (!units || !(units > 0)) return { ok: false, message: "Enter how many units you sold." };
+  const own = (list: { scheme_code?: number; symbol?: string }[]) => list.filter((row) => (row.symbol ? `etf:${row.symbol}` : `mf:${row.scheme_code}`) === instrument);
+  const [{ data: funds }, { data: etfs }] = await Promise.all([supabase.from("funds").select("*"), supabase.from("etfs").select("*")]);
+  const sale = { instrument, sale_date: date, units: Math.floor(units * 1e6) / 1e6, price };
+  if (!covered(own(funds ?? []) as Fund[], own(etfs ?? []) as Etf[], [...holding.sales, { ...sale, id: "new" }], portfolio.prices)) return { ok: false, message: "That's more units than you held on that date." };
+  const { error } = await supabase.from("sales").insert({ ...sale, user_id: userId });
+  return error ? failed("addSale", error) : saved("Sale recorded");
+}
+
+export async function removeSale(id: string): Promise<Result> {
+  const { supabase } = await session();
+  const { error } = await supabase.from("sales").delete().eq("id", id);
+  return error ? failed("removeSale", error) : saved("Sale removed");
+}
+
+export async function changeSip(id: string, change: "pause" | "resume" | "remove"): Promise<Result> {
+  const { supabase } = await session();
+  if (change === "remove") {
+    const { error } = await supabase.from("sips").delete().eq("id", id);
+    return error ? failed("removeSip", error) : saved("SIP removed. The purchases it added are still there.");
+  }
+  // Months skipped while paused aren't added afterwards.
+  const { error } = await supabase.from("sips").update(change === "pause" ? { paused: true } : { paused: false, last_added: indiaDate() }).eq("id", id);
+  return error ? failed("changeSip", error) : saved(change === "pause" ? "SIP paused" : "SIP resumed");
+}
+
+export async function updateSip(form: FormData): Promise<Result> {
+  const { supabase } = await session();
+  const amount = number(form, "amount");
+  const step = number(form, "step_up") ?? 0;
+  const end = text(form, "end_date");
+  if (!amount || !(amount > 0) || !(step >= 0 && step <= 100)) return { ok: false, message: "Check the amount and the yearly increase." };
+  if (end && !isDate(end)) return { ok: false, message: "Check the end date." };
+  const { error } = await supabase.from("sips").update({ amount, step_up: step, end_date: end || null }).eq("id", text(form, "id"));
+  return error ? failed("updateSip", error) : saved("SIP saved");
+}
+
+/** Merges into the person's settings. */
+export async function saveSettings(change: Settings): Promise<Result> {
+  const { supabase, userId } = await session();
+  const { data, error } = await supabase.from("settings").select("data").maybeSingle();
+  if (error) return failed("saveSettings", error);
+  const { error: problem } = await supabase.from("settings").upsert({ user_id: userId, data: { ...data?.data, ...change } });
+  return problem ? failed("saveSettings", problem) : saved("Saved");
+}
+
+export async function restorePurchases({ kind, rows, sales = [] }: Removed): Promise<Result> {
   const { supabase, userId } = await session();
   const fields = kind === "etf"
     ? ["id", "symbol", "exchange", "name", "short_name", "category", "quantity", "avg_price", "invested_amount", "purchase_date", "created_at"]
     : ["id", "scheme_code", "name", "short_name", "category", "invested_amount", "purchase_date", "units", "purchase_nav", "created_at"];
   const { error } = await supabase.from(table(kind)).insert(rows.map((row) => ({ ...Object.fromEntries(fields.map((field) => [field, row[field] ?? null])), user_id: userId })));
-  return error ? failed("restorePurchases", error) : saved("Put back");
+  if (error) return failed("restorePurchases", error);
+  const back = sales.length ? await supabase.from("sales").insert(sales.map((sale) => ({ ...sale, user_id: userId }))) : null;
+  return back?.error ? failed("restorePurchases sales", back.error) : saved("Put back");
 }
 
 export async function addGoal(form: FormData): Promise<Result> {
@@ -145,12 +240,12 @@ export async function searchSchemes(query: string): Promise<SchemeMatch[]> {
     .slice(0, 12);
 }
 
-export type StatementFund = { isin: string; name: string; purchases: { date: string; amount: number; units: number }[] };
+export type StatementFund = { isin: string; name: string; purchases: { date: string; amount: number; units: number }[]; sales: { date: string; units: number; price: number }[] };
 
 /** Replaces the purchases of each fund in a statement with the ones it lists. */
 export async function importStatement(funds: StatementFund[]): Promise<Result> {
   const { supabase } = await session();
-  const valid = funds.length > 0 && funds.length <= 200 && funds.every((fund) => fund.purchases.length > 0 && fund.purchases.length <= 2000 && fund.purchases.every((p) => isDate(p.date) && p.date <= indiaDate() && p.amount > 0 && p.units > 0));
+  const valid = funds.length > 0 && funds.length <= 200 && funds.every((fund) => fund.purchases.length > 0 && fund.purchases.length <= 2000 && fund.purchases.every((p) => isDate(p.date) && p.date <= indiaDate() && p.amount > 0 && p.units > 0) && fund.sales.length <= 2000 && fund.sales.every((s) => isDate(s.date) && s.units > 0 && s.price > 0));
   if (!valid) return { ok: false, message: "There's nothing in that statement to import." };
   let schemes;
   try {
@@ -169,7 +264,8 @@ export async function importStatement(funds: StatementFund[]): Promise<Result> {
     const label = known ?? { name: scheme.name.slice(0, 180), short_name: shortName(scheme.name), category: guessCategory(scheme.name) };
     return fund.purchases.map((purchase) => ({ scheme_code: scheme.code, name: label.name, short_name: label.short_name, category: label.category, invested_amount: Math.round(purchase.amount * 100) / 100, purchase_date: purchase.date, units: purchase.units, purchase_nav: Math.round((purchase.amount / purchase.units) * 10000) / 10000 }));
   });
-  const { data, error } = await supabase.rpc("replace_fund_purchases", { purchases: rows });
+  const sold = funds.flatMap((fund) => fund.sales.map((sale) => ({ instrument: `mf:${byIsin.get(fund.isin)!.code}`, sale_date: sale.date, units: sale.units, price: sale.price })));
+  const { data, error } = await supabase.rpc("import_statement", { purchases: rows, sold });
   return error ? failed("importStatement", error) : saved(`Imported ${data} purchase${data === 1 ? "" : "s"} in ${funds.length} fund${funds.length === 1 ? "" : "s"}`);
 }
 

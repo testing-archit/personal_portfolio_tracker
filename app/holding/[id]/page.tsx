@@ -5,20 +5,20 @@ import { AboutFund, CategoryCard } from "@/components/fund-details";
 import { Badge } from "@/components/badge";
 import { Header } from "@/components/header";
 import { PriceChart } from "@/components/price-chart";
-import { Purchases, RemoveHolding } from "@/components/purchases";
+import { Purchases, RemoveHolding, Sales } from "@/components/purchases";
 import { Rolling } from "@/components/rolling";
 import { Unavailable } from "@/components/unavailable";
-import { addDays, addMonths, daysBetween, indiaDate } from "@/lib/dates";
+import { addMonths, daysBetween, indiaDate } from "@/lib/dates";
 import { friendlyDate, inr, inrExact, shortDate, signedInr, signedPercent } from "@/lib/format";
 import { loadPortfolio } from "@/lib/load";
 import { loadDetails } from "@/lib/details";
 import { loadPrices, NIFTY } from "@/lib/market";
 import { periodReturn } from "@/lib/portfolio";
+import { longTermFrom } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const EQUITY = new Set(["Large Cap", "Mid Cap", "Small Cap", "Flexi Cap", "Index"]);
 const PERIODS = [[1, "1 month"], [6, "6 months"], [12, "1 year"], [36, "3 years, yearly"], [60, "5 years, yearly"]] as const;
 
 export default async function HoldingPage({ params }: PageProps<"/holding/[id]">) {
@@ -26,7 +26,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
   const supabase = await createClient();
   const portfolio = await loadPortfolio(supabase);
   if (!portfolio) return <Unavailable />;
-  const holding = portfolio.holdings.find((item) => item.id === decodeURIComponent(id));
+  const holding = portfolio.all.find((item) => item.id === decodeURIComponent(id));
   if (!holding) notFound();
 
   const [history, details] = await Promise.all([loadPrices(supabase, [holding.instrument, NIFTY], null), loadDetails(supabase, holding.instrument)]);
@@ -40,8 +40,8 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
   const today = indiaDate();
   const early = holding.firstDate && daysBetween(holding.firstDate, today) < 365;
 
-  // Equity held for over a year is long-term. Each purchase has its own date.
-  const taxed = EQUITY.has(holding.category) ? holding.purchases.filter((purchase) => purchase.date && purchase.units).map((purchase) => ({ units: purchase.units!, on: addDays(addMonths(purchase.date!, 12), 1) })) : [];
+  // Each purchase becomes long-term on its own date.
+  const taxed = holding.purchases.flatMap((purchase) => { const on = purchase.date && purchase.units ? longTermFrom(holding, purchase.date) : null; return on ? [{ units: purchase.units!, on }] : []; });
   const upcoming = taxed.filter((lot) => lot.on > today);
   const year = points.filter((point) => point.date >= addMonths(today, -12)).map((point) => point.price);
   const [low, high] = [Math.min(...year), Math.max(...year)];
@@ -57,7 +57,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
 
   return (
     <main className="shell">
-      <Header portfolio={portfolio} away />
+      <Header portfolio={portfolio} away="holdings" />
       <div className="wrap">
         <div className="page-head">
           <Link className="back" href="/"><ArrowLeft size={16} />Holdings</Link>
@@ -88,6 +88,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
           <CategoryCard category={holding.category} facts={details.facts} peers={details.peers} />
         </div>
         <Purchases holding={holding} />
+        <Sales holding={holding} />
         <section className="card detail"><dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><RemoveHolding holding={holding} /></section>
       </div>
       <footer><p>Past returns don&apos;t tell you future ones. Index returns leave out dividends.</p></footer>

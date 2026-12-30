@@ -98,7 +98,8 @@ def save(points):
 
 def update_prices():
     known = {r["instrument"]: date.fromisoformat(r["latest"]) for r in rows("select instrument, max(date) latest from public.prices group by 1")}
-    codes = {str(r["scheme_code"]) for r in rows("select distinct scheme_code from public.funds")}
+    codes = {str(r["scheme_code"]) for r in rows("select scheme_code from public.funds union select scheme_code from public.sips where not paused union "
+                                                "select (data->>'benchmarkCode')::bigint from public.fund_details where data->>'benchmarkCode' is not null")}
     # Symbols are typed in by users, so only plain ones go into an address.
     etfs = {f"etf:{r['symbol']}" for r in rows("select distinct symbol from public.etfs") if re.fullmatch(r"[A-Z0-9&_-]{1,24}", r["symbol"])}
     total = 0
@@ -113,6 +114,42 @@ def update_prices():
     for instrument in sorted(etfs | {NIFTY}):
         total += save(attempt(f"Yahoo {instrument}", lambda: yahoo(instrument, instrument not in known)))
     return total
+
+
+def month_after(first, months):
+    """The same day `months` later, or that month's last day."""
+    year, month = divmod(first.year * 12 + first.month - 1 + months, 12)
+    end = (date(year + (month == 11), (month + 1) % 12 + 1, 1) - timedelta(days=1)).day
+    return date(year, month + 1, min(first.day, end))
+
+
+def instalments(sip, points, today=None):
+    """(due date, NAV date, NAV, amount) for each instalment that's due and whose NAV is out."""
+    first, found = date.fromisoformat(sip["start_date"]), []
+    for months in range(600):
+        due = month_after(first, months)
+        if due > (today or TODAY) or (sip["end_date"] and due.isoformat() > sip["end_date"]):
+            break
+        if sip["last_added"] and due.isoformat() <= sip["last_added"]:
+            continue
+        nav = next(((d, p) for d, p in points if d >= due), None)
+        if not nav:
+            break  # Not published yet. A later run adds it.
+        found.append((due, *nav, round(sip["amount"] * (1 + sip["step_up"] / 100) ** (months // 12), 2)))
+    return found
+
+
+def add_instalments():
+    added = 0
+    for sip in rows("select id, scheme_code, amount, step_up, start_date, end_date, last_added from public.sips where not paused"):
+        points = [(date.fromisoformat(r["date"]), r["price"]) for r in rows(f"select date, price from public.prices where instrument = 'mf:{sip['scheme_code']}' and date >= '{sip['last_added'] or sip['start_date']}' order by date")]
+        for due, when, nav, amount in instalments(sip, points):
+            units = amount * 0.99995 / nav  # Stamp duty of 0.005% comes off first.
+            # Moving last_added and adding the purchase is one step, so two runs at once can't add it twice.
+            added += len(sql(f"""with moved as (update public.sips set last_added = '{due}' where id = '{sip['id']}' and not paused and (last_added is null or last_added < '{due}') returning *)
+                insert into public.funds (user_id, sip_id, scheme_code, name, short_name, category, invested_amount, purchase_date, units, purchase_nav)
+                select user_id, id, scheme_code, name, short_name, category, {amount}, '{when}', {units:.6f}, {nav} from moved returning 'x';""").split())
+    return added
 
 
 KUVERA = "https://api.kuvera.in/mf/api"
@@ -154,6 +191,31 @@ def category_returns(schemes):
     return {"date": max((s["r"]["date"] for s in schemes if s["n"] in funds), default=None), "funds": list(funds.values())}
 
 
+# Index funds stand in for benchmarks: their NAVs include dividends, and the index itself isn't free to use.
+BENCHMARKS = [(r"small ?cap 250", "147623"), (r"mid ?cap 150", "147622"), (r"(nifty|bse) 500", "147625"), (r"nifty 100|bse 100", "147666"), (r"nifty 50|sensex", "120716")]
+GROWW = "https://groww.in/v1/api"
+
+
+def groww(name, isins):
+    """Exit load, benchmark and the shares inside a fund, or nothing when it isn't listed there."""
+    query = urllib.parse.quote(re.sub(r"\s*-?\s*(direct|growth|plan|option|fund).*$", "", name, flags=re.I))
+    found = json.loads(get(f"{GROWW}/search/v3/query/global/st_p_query?query={query}&page=0&size=6&web=true", 30))["data"]["content"]
+    for item in found:
+        if item.get("entity_type") != "Scheme" or not re.fullmatch(r"[a-z0-9-]+", item["id"]):
+            continue
+        scheme = json.loads(get(f"{GROWW}/data/mf/web/v4/scheme/search/{item['id']}", 30))
+        if scheme.get("isin") not in isins:
+            continue
+        benchmark = scheme.get("benchmark_name") or scheme.get("benchmark")
+        shares = [{"name": h["company_name"], "sector": h.get("sector_name") or "Other", "kind": h.get("nature_name") or "", "percent": round(h["corpus_per"], 3)} for h in scheme.get("holdings") or [] if h.get("corpus_per") and h.get("company_name")]
+        when = next((h["portfolio_date"][:10] for h in scheme.get("holdings") or [] if h.get("portfolio_date")), None)
+        if when:  # A moment before midnight UTC on the day before.
+            when = (date.fromisoformat(when) + timedelta(days=1)).isoformat()
+        return {"exitLoad": scheme.get("exit_load") or "Nil", "benchmark": re.sub(r" Total Return Index$| TRI$", "", benchmark or "") or None,
+                "benchmarkCode": next((code for pattern, code in BENCHMARKS if re.search(pattern, benchmark or "", re.I)), None)}, {"date": when, "shares": shares}
+    return {}, None
+
+
 def update_details(only_new=False):
     held = rows("select distinct on (f.scheme_code) f.scheme_code code, f.name, d.updated_at > now() - interval '20 hours' fresh from public.funds f "
                 "left join public.fund_details d on d.key = 'mf:' || f.scheme_code order by f.scheme_code")
@@ -177,6 +239,11 @@ def update_details(only_new=False):
                 facts = fund_facts(scheme[0], category)
                 ready[f"category:{category}"] = category_returns(market[category])
                 break
+        if facts:
+            extra, inside = attempt(f"shares {fund['code']}", lambda: groww(meta["scheme_name"], isins)) or ({}, None)
+            facts.update(extra)
+            if inside and inside["shares"]:
+                ready[f"inside:{fund['code']}"] = inside
         ready[f"mf:{fund['code']}"] = facts
 
     with ThreadPoolExecutor(4) as pool:
@@ -185,7 +252,7 @@ def update_details(only_new=False):
         lines = "".join(f"{key}\t{json.dumps(data)}\n".replace("\\", "\\\\") for key, data in ready.items())
         sql("begin; create temp table fresh (key text, data jsonb) on commit drop;\n"
             f"copy fresh from stdin;\n{lines}\\.\n"
-            "insert into public.fund_details (key, data) select * from fresh on conflict (key) do update set data = excluded.data, updated_at = now(); commit;")
+            "insert into public.fund_details (key, data) select * from fresh on conflict (key) do update set data = case when excluded.key like 'mf:%' then fund_details.data || excluded.data else excluded.data end, updated_at = now(); commit;")
     return len(ready)
 
 
@@ -223,12 +290,14 @@ def thin(points, most=160):
 def summary(lots, prices, days=31):
     """(NAV date, message, picture) for one person, or None when their funds have nothing to report.
     `days` is how far back the chart goes; None means since the first purchase."""
-    funds = {l["instrument"] for l in lots if l["instrument"].startswith("mf:")} or {l["instrument"] for l in lots}
+    held_now = [l for l in lots if not l.get("sold")]
+    funds = {l["instrument"] for l in held_now if l["instrument"].startswith("mf:")} or {l["instrument"] for l in held_now}
     if not funds or not all(len(prices.get(i, [])) > 1 for i in funds):
         return None
     latest = min(prices[i][-1][0] for i in funds)  # The day every fund has a NAV for.
     before = max(d for i in funds for d, _ in prices[i] if d < latest)
-    lots = [dict(l, units=units_of(l, prices)) for l in lots if not l["date"] or l["date"] <= latest.isoformat()]
+    everything = [dict(l, units=units_of(l, prices)) for l in lots if not l["date"] or l["date"] <= latest.isoformat()]
+    lots = [l for l in everything if not l.get("sold") or l["sold"] > latest.isoformat()]
     if not lots:
         return None
     first = min((l["date"] for l in lots if l["date"]), default=before.isoformat())
@@ -239,7 +308,7 @@ def summary(lots, prices, days=31):
         return price * lot["units"] if price and lot["units"] else lot["amount"]
 
     dates = thin(sorted({d for i in funds for d, _ in prices[i] if start <= d.isoformat() <= latest.isoformat()}))
-    trend = [{"date": d.isoformat(), "value": sum(worth(l, d) for l in lots if not l["date"] or l["date"] <= d.isoformat())} for d in dates]
+    trend = [{"date": d.isoformat(), "value": sum(worth(l, d) for l in everything if (not l["date"] or l["date"] <= d.isoformat()) and (not l.get("sold") or l["sold"] > d.isoformat()))} for d in dates]
     value, invested = sum(worth(l, latest) for l in lots), sum(l["amount"] for l in lots)
     change = base = 0
     moves, held = {}, {}
@@ -292,6 +361,23 @@ def draw(token, card):
         print(f"Picture: {type(error).__name__} {getattr(error, 'code', '')}, using text", flush=True)
 
 
+def after_sales(lots, sales, prices):
+    """Splits lots into what's still held and what was sold (marked with the date), oldest units first."""
+    lots = sorted((dict(l, units=units_of(l, prices)) for l in lots), key=lambda l: l["date"] or "")
+    for sale in sorted(sales, key=lambda s: s["sale_date"]):
+        left = sale["units"]
+        for lot in list(lots):
+            if left <= 0.0005:
+                break
+            if lot["instrument"] != sale["instrument"] or lot.get("sold") or not lot["units"] or (lot["date"] or "") > sale["sale_date"]:
+                continue
+            part = min(left, lot["units"])
+            cost = lot["amount"] * part / lot["units"]
+            lots.append(dict(lot, units=part, amount=cost, sold=sale["sale_date"], proceeds=part * sale["price"]))
+            lot["units"], lot["amount"], left = lot["units"] - part, lot["amount"] - cost, left - part
+    return [l for l in lots if l["units"] is None or l["units"] > 0.0005]
+
+
 def load_person(user):
     """(purchases, saved prices) for one user. `user` is a UUID from our own tables, never from a message."""
     lots = rows(f"""select 'mf:' || scheme_code instrument, short_name as name, purchase_date as date, invested_amount amount, units, purchase_nav price from public.funds where user_id = '{user}'
@@ -300,7 +386,8 @@ def load_person(user):
     for r in rows(f"""select instrument, date, price from public.prices where instrument in (select 'mf:' || scheme_code from public.funds where user_id = '{user}'
         union select 'etf:' || symbol from public.etfs where user_id = '{user}' union select '{NIFTY}') order by date""") if lots else []:
         prices.setdefault(r["instrument"], []).append((date.fromisoformat(r["date"]), r["price"]))
-    return lots, prices
+    sales = rows(f"select instrument, sale_date, units, price from public.sales where user_id = '{user}'") if lots else []
+    return (after_sales(lots, sales, prices) if sales else lots), prices
 
 
 # Telegram turns these into links, so each is one tap away in every message.
@@ -336,7 +423,8 @@ if __name__ == "__main__":
     if only_new and not rows("select 1 from public.funds f where not exists (select 1 from public.fund_details d where d.key = 'mf:' || f.scheme_code) limit 1"):
         sys.exit()
     count = update_prices()
+    instalments_added = attempt("SIP instalments", add_instalments) or 0
     details = attempt("fund details", lambda: update_details(only_new)) or 0
     messages = 0 if only_new else send_summaries()
-    print(f"{datetime.now(IST):%F %T} {'PARTLY FAILED' if attempt.failed else 'ok'} {count} prices checked, {details} details saved, {messages} summaries sent")
+    print(f"{datetime.now(IST):%F %T} {'PARTLY FAILED' if attempt.failed else 'ok'} {count} prices checked, {details} details saved, {instalments_added} instalments added, {messages} summaries sent")
     sys.exit(attempt.failed)

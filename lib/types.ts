@@ -10,7 +10,21 @@ export type Fund = {
   purchase_date: string;
   units: number | null;
   purchase_nav: number | null;
+  sip_id?: string | null;
 };
+
+export type Sale = { id: string; instrument: string; sale_date: string; units: number; price: number };
+
+export type Sip = {
+  id: string; scheme_code: number; name: string; short_name: string; category: string; amount: number;
+  start_date: string; end_date: string | null; step_up: number; paused: boolean; last_added: string | null;
+};
+
+/** Units of one purchase that were later sold. */
+export type Sold = { saleId: string; boughtOn: string | null; soldOn: string; units: number; cost: number; proceeds: number };
+
+/** Money in is positive, money out is negative. */
+export type Flow = { date: string; amount: number };
 
 export type Etf = {
   id: string;
@@ -25,11 +39,12 @@ export type Etf = {
   purchase_date: string | null;
 };
 
-export type Goal = { id: string; name: string; target_amount: number; target_date: string };
+export type Goal = { id: string; name: string; target_amount: number; target_date: string; instruments: string[] };
 
 export type Kind = "mutual_fund" | "etf";
 export type PricePoint = { date: string; price: number };
-export type PortfolioPoint = { date: string; value: number; invested: number };
+/** `invested` is what the units still held cost; `net` is all money in, less all money out. */
+export type PortfolioPoint = { date: string; value: number; invested: number; net: number };
 export type DailyMovement = { date: string; change: number; amount: number };
 
 export type Purchase = {
@@ -41,6 +56,8 @@ export type Purchase = {
   /** Units were worked out from the NAV on the purchase date, not entered. */
   estimated: boolean;
   value: number;
+  /** Before anything was sold; what the edit form shows. */
+  original: { amount: number; units: number | null };
 };
 
 export type Holding = {
@@ -53,8 +70,11 @@ export type Holding = {
   name: string;
   short_name: string;
   category: string;
-  /** Oldest first; undated ones lead. */
+  /** What is still held, oldest first; undated ones lead. */
   purchases: Purchase[];
+  sales: Sale[];
+  sold: Sold[];
+  flows: Flow[];
   firstDate: string | null;
   invested_amount: number;
   units: number | null;
@@ -69,4 +89,16 @@ export type Holding = {
   xirr: number | null;
   trend: PricePoint[];
   lastMove: { amount: number; percent: number; since: string; date: string } | null;
+};
+
+export type Settings = {
+  /** Weekly figures instead of daily ones. */
+  quiet?: boolean;
+  large?: boolean;
+  language?: "en" | "hi";
+  /** Income tax slab, in percent, for gains taxed as income. */
+  slab?: number;
+  /** Wanted share of each category, in percent. */
+  targets?: Record<string, number>;
+  drift?: number;
 };

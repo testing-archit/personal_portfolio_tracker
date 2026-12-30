@@ -61,4 +61,24 @@ r = await call("/rest/v1/funds", a.token); expect(r.body.length === 1 && r.body[
 r = await call("/rest/v1/rpc/replace_fund_purchases", b.token, { purchases: [{ ...lot, units: -1 }] }); expect(r.status === 400, "a bad import is refused", r);
 r = await call("/rest/v1/funds", b.token); expect(r.body.length === 1, "and changes nothing", r);
 r = await call("/rest/v1/rpc/replace_fund_purchases", anon, { purchases: [lot] }); expect(r.status === 401, "signed-out imports are refused", r);
+for (const table of ["sales", "sips", "assets", "records", "settings", "price_alerts", "push_subscriptions", "notices", "share_links"]) {
+  r = await call(`/rest/v1/${table}`, a.token); expect(r.status === 200, `a user reads their own ${table}`, r);
+  r = await call(`/rest/v1/${table}`, anon); expect(r.status === 401, `signed-out reads of ${table} are refused`, r);
+}
+r = await call("/rest/v1/sales", b.token, { user_id: a.id, instrument: "mf:120586", sale_date: "2026-09-01", units: 1, price: 1 }); expect(r.status === 403, "nobody records a sale for someone else", r);
+const { createHash } = await import("node:crypto");
+const share = async (kind, secret) => call("/rest/v1/share_links?select=id", a.token, { user_id: a.id, kind, owner_name: "A", token_hash: createHash("sha256").update(secret).digest("hex"), expires_at: new Date(Date.now() + 9e5).toISOString() });
+r = await call("/rest/v1/rpc/family_portfolios", b.token, {}); expect(r.body.length === 0, "nothing is shared to begin with", r);
+r = await call("/rest/v1/rpc/portfolio_of", b.token, { owner: a.id }); expect(r.status === 403 || r.status === 404, "nobody can ask for a portfolio by user", r);
+r = await share("family", "family-secret"); expect(r.status === 201, "a user offers to share", r);
+r = await call("/rest/v1/rpc/family_portfolios", b.token, {}); expect(r.body.length === 0, "an offer alone shows nothing", r);
+r = await call("/rest/v1/rpc/shared_portfolio", anon, { token: "family-secret" }); expect(r.body === null, "a family offer isn't a public link", r);
+r = await call("/rest/v1/rpc/accept_family", b.token, { token: "family-secret", my_name: "B" }); expect(r.body === "A", "the other person accepts", r);
+r = await call("/rest/v1/rpc/family_portfolios", b.token, {}); expect(r.body.length === 1 && r.body[0].data.funds.length === 1, "and then sees it", r);
+r = await call("/rest/v1/rpc/family_portfolios", a.token, {}); expect(r.body.length === 0, "but sharing goes one way", r);
+r = await share("link", "link-secret");
+r = await call("/rest/v1/rpc/shared_portfolio", anon, { token: "link-secret" }); expect(r.body?.data.funds.length === 1, "a link opens without a login", r);
+r = await call("/rest/v1/rpc/shared_portfolio", anon, { token: "wrong" }); expect(r.body === null, "a wrong link opens nothing", r);
+r = await fetch(`${base}/rest/v1/share_links?kind=eq.family`, { method: "DELETE", headers: { apikey: anon, authorization: `Bearer ${b.token}` } });
+r = await call("/rest/v1/rpc/family_portfolios", b.token, {}); expect(r.body.length === 0, "either side can end it", r);
 JS

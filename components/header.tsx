@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AddHolding } from "@/components/add-holding";
 import { LiveQuotes } from "@/components/live-quotes";
 import { PortfolioControls } from "@/components/portfolio-controls";
-import { Brand, TabNav } from "@/components/tabs";
+import { Brand, TabNav, type Place } from "@/components/tabs";
 import { loadMarkets } from "@/lib/market";
 import type { Portfolio } from "@/lib/load";
 
@@ -11,7 +11,7 @@ async function Ticker() {
   return <LiveQuotes initial={quotes} />;
 }
 
-export function Header({ portfolio, away }: { portfolio: Pick<Portfolio, "holdings" | "telegram">; away?: boolean }) {
+export function Header({ portfolio, away }: { portfolio: Pick<Portfolio, "holdings" | "telegram">; away?: Place }) {
   return (
     <><header className="topbar"><div className="bar">
       <Brand away={away} />
