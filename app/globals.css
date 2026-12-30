@@ -447,6 +447,13 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 .tick-line .under { fill: currentColor; opacity: 0.12; }
 .board time { display: flex; justify-content: space-between; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 
+/* Face ID */
+.face { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; margin-top: 10px; }
+.face + .form-error { margin-top: 10px; }
+.face-row { cursor: default; }
+.face-row .quiet-button { flex: none; }
+.key-line { display: block; margin-top: 4px; }
+
 /* Opening of the Home Screen app. Transforms and opacity only, so it stays smooth while the page loads. */
 .opening { display: none; }
 [data-opening] .opening { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden; background: #2450d3; color: #fff; animation: opening-end 0.45s 2.45s cubic-bezier(0.6, 0, 0.8, 0.3) forwards; }

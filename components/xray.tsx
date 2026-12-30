@@ -8,13 +8,14 @@ import { friendlyDate, inr, shortDate } from "@/lib/format";
 import { healthCheck, loadInside, lookThrough, overlaps } from "@/lib/inside";
 import { loadInflation } from "@/lib/rates";
 import { createClient } from "@/lib/supabase/server";
-import type { Flow, Holding } from "@/lib/types";
+import { sameMoney } from "@/lib/insights";
+import type { Holding } from "@/lib/types";
 
 // Fixed order, so a sector keeps its colour. None is green or red.
 const SECTOR_COLORS = ["#4c8dff", "#ec6fb0", "#25b5d3", "#f0b429", "#9a82f7", "#f08a4b", "#7c9cf0", "#b9a48c"];
 
 /** Everything that needs a look inside the funds. Arrives after the rest of the page. */
-export async function Xray({ holdings, flows, today }: { holdings: Holding[]; flows: Flow[]; today: string }) {
+export async function Xray({ holdings, all, today }: { holdings: Holding[]; all: Holding[]; today: string }) {
   const supabase = await createClient();
   const [inside, facts, crash, inflation] = await Promise.all([loadInside(supabase, holdings), loadFacts(supabase, holdings.map((holding) => holding.instrument)), crashTest(supabase, holdings), loadInflation(supabase)]);
   const total = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
@@ -74,7 +75,7 @@ export async function Xray({ holdings, flows, today }: { holdings: Holding[]; fl
           </section>
         ) : null}
       </div>
-      <AgainstSafe flows={flows} current={total} today={today} inflation={inflation} />
+      <AgainstSafe {...sameMoney(all)} today={today} inflation={inflation} />
     </>
   );
 }

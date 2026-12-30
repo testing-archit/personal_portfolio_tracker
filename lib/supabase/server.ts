@@ -10,6 +10,7 @@ export async function createClient() {
   if (!url || !key) throw new Error("Supabase environment variables are missing.");
 
   return createServerClient(url, key, {
+    auth: { experimental: { passkey: true } },
     cookies: {
       getAll() {
         return cookieStore.getAll();

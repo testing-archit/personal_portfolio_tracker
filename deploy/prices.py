@@ -14,6 +14,11 @@ TODAY = datetime.now(IST).date()
 NIFTY = "index:NIFTY50"
 
 
+def TODAY_NOW():
+    """Today in India; the bot runs for weeks, so it can't keep the date it started with."""
+    return datetime.now(IST).date()
+
+
 def sql(script):
     run = subprocess.run(["docker", "exec", "-i", "folio-db-1", "psql", "-v", "ON_ERROR_STOP=1", "-qAt", "-U", "postgres"],
                          input=script, text=True, capture_output=True, cwd="/srv/folio", timeout=60)

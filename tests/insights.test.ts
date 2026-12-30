@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { milestones, onThisDay, periodMove, streak } from "@/lib/insights";
+import { milestones, onThisDay, periodMove, sameMoney, streak } from "@/lib/insights";
 import { pushHost } from "@/lib/push";
 import type { Holding } from "@/lib/types";
 
@@ -34,4 +34,12 @@ test("on this day needs a day to look back to", () => {
 test("notifications only go to browser makers", () => {
   assert.ok(pushHost("https://web.push.apple.com/abc"));
   for (const bad of ["http://web.push.apple.com/a", "https://evil.com/push.apple.com", "https://notpush.apple.com.evil.com", "https://127.0.0.1/"]) assert.equal(pushHost(bad), false);
+});
+
+test("a deposit is compared with the same money, so undated purchases count on neither side", () => {
+  const holding = (short_name: string, date: string | null, currentValue: number) => ({ short_name, currentValue, purchases: [{ date }], flows: date ? [{ date, amount: 100 }] : [] }) as unknown as Holding;
+  const { flows, current, left } = sameMoney([holding("Fund", "2026-01-01", 110), holding("Gold", null, 500)]);
+  assert.equal(current, 110);
+  assert.equal(flows.length, 1);
+  assert.deepEqual(left, ["Gold"]);
 });

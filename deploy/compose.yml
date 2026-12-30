@@ -54,6 +54,10 @@ services:
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_DISABLE_SIGNUP: "true" # Accounts are only created by the admin.
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_PASSKEY_ENABLED: "true" # Face ID and fingerprint sign-in.
+      GOTRUE_WEBAUTHN_RP_ID: portfolio.architgupta.tech
+      GOTRUE_WEBAUTHN_RP_DISPLAY_NAME: Poonji
+      GOTRUE_WEBAUTHN_RP_ORIGINS: https://portfolio.architgupta.tech
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9999/health"]
       interval: 15s

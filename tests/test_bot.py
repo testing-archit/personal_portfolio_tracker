@@ -30,7 +30,7 @@ class Bot(unittest.TestCase):
         self.assertEqual(self.say("small cap")[0][1]["title"], "Trust Small Cap")
         self.assertEqual(self.say("gold")[0][1]["big"], "₹900")
         self.assertEqual(self.say("/today")[0][1]["title"], "Poonji")
-        self.assertIn("couldn't match", self.say("what's up")[0][0])
+        self.assertIn("didn't understand", self.say("what's up")[0][0])
 
     def test_introduces_itself(self):
         for text in ("hey", "Hi!", "/start", "/help"):

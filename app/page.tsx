@@ -107,7 +107,7 @@ export default async function Dashboard() {
           </dl>
           <Contribution holdings={holdings} />
           <Calendar movements={movements} />
-          <Suspense fallback={<div className="skeleton" />}><Xray holdings={holdings} flows={all.flatMap((holding) => holding.flows)} today={today} /></Suspense>
+          <Suspense fallback={<div className="skeleton" />}><Xray holdings={holdings} all={all} today={today} /></Suspense>
         </TabPanel>
         <TabPanel id="planner"><Sips sips={sips} today={today} /><Goals goals={goals} funds={goalFunds} today={today} /><Calculators current={Math.round(current)} monthly={Math.round(goalFunds.reduce((sum, fund) => sum + fund.monthly, 0) / 500) * 500 || 5000} today={today} inflation={inflation.length ? inflation.slice(-10).reduce((sum, item) => sum + item.percent, 0) / inflation.slice(-10).length : 5} /><Mix key={holdings.map((item) => item.category).join()} holdings={holdings} current={current} settings={portfolio.settings} /></TabPanel>
       </div>

@@ -2,11 +2,13 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { addMonths, indiaDate } from "@/lib/dates";
 import { loadPortfolio } from "@/lib/load";
-import { guessCategory, shortName } from "@/lib/fund-names";
-import { amfiSchemes } from "@/lib/market";
+import { shortName } from "@/lib/fund-names";
+import { matchStatement } from "@/lib/match-statement";
+import { searchFunds, type SchemeMatch } from "@/lib/search";
 import { pushHost } from "@/lib/push";
 import { createClient } from "@/lib/supabase/server";
 import { buildHoldings } from "@/lib/portfolio";
@@ -207,6 +209,7 @@ export async function saveSettings(change: Settings): Promise<Result> {
   const { data, error } = await supabase.from("settings").select("data").maybeSingle();
   if (error) return failed("saveSettings", error);
   const { error: problem } = await supabase.from("settings").upsert({ user_id: userId, data: { ...data?.data, ...change } });
+  if (!problem && change.language) (await cookies()).set("folio-language", change.language, { maxAge: 31_536_000, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: true });
   return problem ? failed("saveSettings", problem) : saved("Saved");
 }
 
@@ -254,6 +257,35 @@ export async function removeAlert(id: string): Promise<Result> {
   const { supabase } = await session();
   const { error } = await supabase.from("price_alerts").delete().eq("id", id);
   return error ? failed("removeAlert", error) : saved("Alert removed");
+}
+
+export type Challenge = { id: string; options: unknown };
+
+/** First half of adding Face ID: a question only this device can answer. */
+export async function startPasskey(): Promise<Challenge | null> {
+  const { supabase } = await session();
+  const { data, error } = await supabase.auth.passkey.startRegistration();
+  if (error) console.error("startPasskey:", error.message);
+  return data ? { id: data.challenge_id, options: data.options } : null;
+}
+
+export async function finishPasskey(id: string, credential: unknown): Promise<Result> {
+  const { supabase } = await session();
+  const { error } = await supabase.auth.passkey.verifyRegistration({ challengeId: id, credential: credential as never });
+  return error ? failed("finishPasskey", error) : { ok: true, message: "Next time, sign in with Face ID or your fingerprint" };
+}
+
+export async function listPasskeys(): Promise<{ id: string; name: string; added: string }[]> {
+  const { supabase } = await session();
+  const { data, error } = await supabase.auth.passkey.list();
+  if (error) console.error("listPasskeys:", error.message);
+  return (data ?? []).map((key) => ({ id: key.id, name: key.friendly_name ?? "This account's passkey", added: key.created_at }));
+}
+
+export async function removePasskey(id: string): Promise<Result> {
+  const { supabase } = await session();
+  const { error } = await supabase.auth.passkey.delete({ passkeyId: id });
+  return error ? failed("removePasskey", error) : { ok: true, message: "Removed. You can also delete it from your phone's passwords." };
 }
 
 export async function saveAsset(form: FormData): Promise<Result> {
@@ -322,22 +354,11 @@ export async function logout() {
   redirect("/login");
 }
 
-export type SchemeMatch = { code: number; name: string };
-
 /** Finds AMFI schemes by name, so nobody has to look up a scheme code. */
 export async function searchSchemes(query: string): Promise<SchemeMatch[]> {
   await session();
   const wanted = query.trim().slice(0, 80);
-  if (wanted.length < 3) return [];
-  const response = await fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(wanted)}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error("Scheme search is unavailable.");
-  const matches = (await response.json()) as { schemeCode: number; schemeName: string }[];
-  // Growth plans first: payout and reinvestment options are rarely what people hold.
-  const rank = (name: string) => (/growth/i.test(name) ? 0 : 1) + (/idcw|dividend|bonus/i.test(name) ? 2 : 0);
-  return matches
-    .map((match) => ({ code: match.schemeCode, name: match.schemeName }))
-    .sort((a, b) => rank(a.name) - rank(b.name))
-    .slice(0, 12);
+  return wanted.length < 3 ? [] : searchFunds(wanted);
 }
 
 export type StatementFund = { isin: string; name: string; purchases: { date: string; amount: number; units: number }[]; sales: { date: string; units: number; price: number }[] };
@@ -347,25 +368,10 @@ export async function importStatement(funds: StatementFund[]): Promise<Result> {
   const { supabase } = await session();
   const valid = funds.length > 0 && funds.length <= 200 && funds.every((fund) => fund.purchases.length > 0 && fund.purchases.length <= 2000 && fund.purchases.every((p) => isDate(p.date) && p.date <= indiaDate() && p.amount > 0 && p.units > 0) && fund.sales.length <= 2000 && fund.sales.every((s) => isDate(s.date) && s.units > 0 && s.price > 0));
   if (!valid) return { ok: false, message: "There's nothing in that statement to import." };
-  let schemes;
-  try {
-    schemes = await amfiSchemes();
-  } catch (error) {
-    console.error("importStatement: AMFI list", error instanceof Error ? error.message : "");
-    return { ok: false, message: "The AMFI fund list isn't answering, so nothing was changed. Try again in a few minutes." };
-  }
-  const byIsin = new Map(schemes.flatMap((scheme) => scheme.isins.map((isin) => [isin, scheme] as const)));
-  const missing = funds.filter((fund) => !byIsin.has(fund.isin));
-  if (missing.length) return { ok: false, message: `Nothing was changed: AMFI doesn't list ${missing[0].name}. Untick it and import again.` };
   const { data: own } = await supabase.from("funds").select("scheme_code,name,short_name,category");
-  const rows = funds.flatMap((fund) => {
-    const scheme = byIsin.get(fund.isin)!;
-    const known = (own as Pick<Fund, "scheme_code" | "name" | "short_name" | "category">[] | null)?.find((row) => row.scheme_code === scheme.code);
-    const label = known ?? { name: scheme.name.slice(0, 180), short_name: shortName(scheme.name), category: guessCategory(scheme.name) };
-    return fund.purchases.map((purchase) => ({ scheme_code: scheme.code, name: label.name, short_name: label.short_name, category: label.category, invested_amount: Math.round(purchase.amount * 100) / 100, purchase_date: purchase.date, units: purchase.units, purchase_nav: Math.round((purchase.amount / purchase.units) * 10000) / 10000 }));
-  });
-  const sold = funds.flatMap((fund) => fund.sales.map((sale) => ({ instrument: `mf:${byIsin.get(fund.isin)!.code}`, sale_date: sale.date, units: sale.units, price: sale.price })));
-  const { data, error } = await supabase.rpc("import_statement", { purchases: rows, sold });
+  const matched = await matchStatement(funds, (own ?? []) as Fund[]);
+  if ("problem" in matched) return { ok: false, message: matched.problem! };
+  const { data, error } = await supabase.rpc("import_statement", { purchases: matched.purchases, sold: matched.sold });
   return error ? failed("importStatement", error) : saved(`Imported ${data} purchase${data === 1 ? "" : "s"} in ${funds.length} fund${funds.length === 1 ? "" : "s"}`);
 }
 

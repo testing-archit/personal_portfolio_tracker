@@ -1,8 +1,17 @@
-import { addDays, addMonths, daysBetween } from "@/lib/dates";
+import { addMonths, daysBetween } from "@/lib/dates";
 import { compactInr } from "@/lib/format";
 import type { Prices } from "@/lib/market";
 import { priceOn } from "@/lib/portfolio";
 import type { DailyMovement, Holding, PortfolioPoint } from "@/lib/types";
+
+/**
+ * What to hold against a deposit: only purchases with a date, on both sides. Without a date there's no
+ * telling what a deposit would have earned, and counting its value on one side only would be unfair.
+ */
+export function sameMoney(holdings: Holding[]): { flows: Holding["flows"]; current: number; left: string[] } {
+  const whole = holdings.filter((holding) => holding.purchases.every((purchase) => purchase.date));
+  return { flows: whole.flatMap((holding) => holding.flows), current: whole.reduce((sum, holding) => sum + holding.currentValue, 0), left: holdings.filter((holding) => !whole.includes(holding)).map((holding) => holding.short_name) };
+}
 
 export type Period = { from: string; to: string; amount: number; percent: number; days: number; up: number };
 
@@ -86,5 +95,3 @@ export function onThisDay(series: PortfolioPoint[], today: string): { label: str
   return null;
 }
 
-/** The Sunday a week's recap is for: today when it's Sunday, otherwise the last one. */
-export const weekStart = (today: string) => addDays(today, -7);

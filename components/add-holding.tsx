@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { addPurchase, searchSchemes, type SchemeMatch } from "@/app/actions";
+import { addPurchase, searchSchemes } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Dialog } from "@/components/dialog";
 import { CATEGORIES, guessCategory, shortName } from "@/lib/fund-names";
+import type { SchemeMatch } from "@/lib/search";
 import type { Holding, Kind } from "@/lib/types";
 
 export function FundSearch({ onPick }: { onPick: (match: SchemeMatch) => void }) {

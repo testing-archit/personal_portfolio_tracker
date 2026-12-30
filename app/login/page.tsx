@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { FaceLogin } from "@/components/face-login";
 import { Logo } from "@/components/logo";
 import { Markets } from "@/components/markets";
 import { PasswordField } from "@/components/password-field";
@@ -26,6 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {error ? <p className="form-error" role="alert">{error}</p> : null}
           <SubmitButton className="button" disabled={!configured} pendingLabel="Signing in">Sign in</SubmitButton>
         </form>
+        <FaceLogin next={next} />
         </div>
       </section>
       <Suspense fallback={<div className="markets" />}><Markets /></Suspense>

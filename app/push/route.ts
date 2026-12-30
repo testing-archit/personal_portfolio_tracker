@@ -1,14 +1,12 @@
-import { timingSafeEqual } from "node:crypto";
 import { sendNotification } from "web-push";
+import { fromBot } from "@/lib/bot-auth";
 import { pushHost } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
 /** Sends one notification. Only the server's own scripts can ask, proving it with the bot's token. */
 export async function POST(request: Request) {
-  const token = Buffer.from(process.env.TELEGRAM_BOT_TOKEN ?? "");
-  const given = Buffer.from(request.headers.get("x-bot-token") ?? "");
-  if (!token.length || given.length !== token.length || !timingSafeEqual(given, token)) return new Response("Not found", { status: 404 });
+  if (!fromBot(request)) return new Response("Not found", { status: 404 });
   const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = process.env;
   if (!publicKey || !privateKey) return new Response("Notifications aren't set up", { status: 503 });
   const { endpoint, keys, message } = (await request.json()) as { endpoint: string; keys: { p256dh: string; auth: string }; message: object };

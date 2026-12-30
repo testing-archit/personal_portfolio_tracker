@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The Telegram bot, run by folio-bot.service. It answers people who connected from Poonji, with
 their own portfolio only: who someone is comes from their chat, never from what they write."""
-import json, re, time, urllib.error, urllib.request
+import base64, json, re, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import date, timedelta
 
+import ask
 import prices as folio
 from prices import day, percent, price_on, rows, rupees, sql, telegram
 
@@ -20,7 +21,12 @@ Every evening, once the day's NAVs are in, I send you a picture of how your port
 /markets  Nifty 50, GIFT Nifty, India VIX and more
 /stop  disconnect this chat from Poonji
 
-Or type part of a fund's name, like "small cap"."""
+Or just type:
+• a fund's name, like "small cap"
+• a question, like "how much did I gain this month?" or "why did it fall?"
+• a purchase, like "5000 in small cap on 5 jan"
+
+You can also send me your CAMS statement PDF and I'll import it. I always ask before saving anything."""
 STRANGER = """Hi, I'm the Poonji bot. I send people a picture of how their mutual funds and ETFs did each evening, and answer questions about them.
 
 This chat isn't connected to a Poonji account yet. Open Poonji, choose the menu, then Evening summary, and use the link there."""
@@ -80,7 +86,7 @@ def fund_view(lots, prices, instrument, days, details=None, peers=None):
 def markets_text():
     with urllib.request.urlopen("http://127.0.0.1:3020/markets", timeout=15) as response:
         quotes = json.load(response)
-    lines = [f"{'🟢' if q['change'] >= 0 else '🔴'} {q['name']}  {q.get('prefix') or ''}{q['price']:,.2f}  {percent(q['change'])}" + (f"  at {q['time']}" if q.get("time") else "") for q in quotes]
+    lines = [f"{'🟢' if q['change'] >= 0 else '🔴'} {q['name']}  {q.get('prefix') or ''}{q['price']:,.2f}  {percent(q['change'])}" + ("  live" if q.get("live") else "") for q in quotes]
     return "Markets\n\n" + "\n".join(lines) if lines else "Market prices aren't available right now. Try again in a minute."
 
 
@@ -118,6 +124,111 @@ class Reply:
         telegram(self.token, "sendPhoto" if picture else "sendMessage", {"chat_id": self.chat, "caption" if picture else "text": text, **extra}, picture)
 
 
+# What each chat has been asked to confirm: {chat: (when, what, details)}. Forgotten after 15 minutes.
+WAITING = {}
+
+
+def wait_for(chat, what, details):
+    WAITING[chat] = (time.time(), what, details)
+
+
+def waiting(chat, what):
+    since, kind, details = WAITING.get(chat, (0, None, None))
+    return details if kind == what and time.time() - since < 900 else None
+
+
+def quoted(value):
+    return "null" if value is None else "'" + str(value).replace("\x00", "").replace("'", "''") + "'"
+
+
+def as_person(user, statement):
+    """Runs one statement with exactly the rights this person has in the app."""
+    claims = quoted(json.dumps({"sub": user, "role": "authenticated"}))
+    return sql(f"begin; select set_config('request.jwt.claims', {claims}, true) \\g /dev/null\nset local role authenticated;\n{statement}\ncommit;")
+
+
+def describe(p):
+    paid = f"{p['units']:g} at ₹{p['price']:g}" if p["units"] else rupees(p["amount"])
+    return f"{paid} in {p['name']}, bought on {day(p['date'])} {p['date'].year}"
+
+
+def offer(reply, chat, purchase):
+    wait_for(chat, "add", purchase)
+    reply.show(f"Add this purchase?\n\n{describe(purchase)}" + ("" if purchase["units"] else "\nUnits will be worked out from that day's NAV."), {"inline_keyboard": [[button("Add it", "add:yes"), button("Cancel", "no")]]})
+
+
+def start_purchase(reply, chat, user, found, lots):
+    """Works out which fund was meant. Held ones come first, then every fund there is."""
+    if found["date"] is None or found["date"] > folio.TODAY_NOW():
+        return reply.show("I couldn't read that date. Try it like 5 Jan 2026.")
+    held = ask.matches(lots, found["words"])
+    if len(held) == 1:
+        instrument, name = held.popitem()
+        if instrument.startswith("etf:") and not found["units"]:
+            return reply.show(f"For {name} I need the quantity and price, like: bought 10 {name} at 95.50")
+        return offer(reply, chat, {**found, "instrument": instrument, "name": name, "label": next(l for l in lots if l["instrument"] == instrument)})
+    if held:
+        wait_for(chat, "pick", {**found, "choices": {i: {"name": n, "label": next(l for l in lots if l["instrument"] == i)} for i, n in held.items()}})
+        return reply.show("Which one did you buy?", {"inline_keyboard": [[button(name, f"pick:{instrument}")] for instrument, name in held.items()] + [[button("Cancel", "no")]]})
+    if found["units"]:
+        return reply.show("I can add shares and ETFs you already hold. For a new one, use Add investment in Poonji.", OPEN)
+    query = urllib.parse.quote(" ".join(found["words"]))
+    request = urllib.request.Request(f"http://127.0.0.1:3020/bot-statement?q={query}", headers={"x-bot-token": folio.bot_token()})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        schemes = json.load(response)[:8]
+    if not schemes:
+        return reply.show(f"I couldn't find a fund called \"{' '.join(found['words'])}\". Try fewer words of its name.")
+    wait_for(chat, "pick", {**found, "choices": {f"mf:{s['code']}": {"name": s["name"], "label": None} for s in schemes}})
+    reply.show("You don't hold that yet. Which fund is it?", {"inline_keyboard": [[button(s["name"][:60], f"pick:mf:{s['code']}")] for s in schemes] + [[button("Cancel", "no")]]})
+
+
+GUESSES = [("index|nifty|sensex", "Index"), (r"small\s*cap", "Small Cap"), (r"large\s*(&|and)\s*mid", "Other"), (r"mid\s*cap", "Mid Cap"), ("flexi", "Flexi Cap"), (r"large\s*cap|bluechip", "Large Cap"), ("liquid|debt|bond|gilt|duration|overnight", "Debt"), ("hybrid|balanced|arbitrage", "Hybrid")]
+
+
+def save_purchase(user, p):
+    kind, code = p["instrument"].split(":", 1)
+    table, key = ("funds", "scheme_code") if kind == "mf" else ("etfs", "symbol")
+    known = next(iter(rows(f"select name, short_name, category from public.{table} where user_id = '{user}' and {key} = {quoted(code)} limit 1")), None)
+    if not known:
+        short = re.sub(r"\s+fund\s*$", "", re.split(r"\s*-\s*|\s+(?=direct|regular|growth)", p["name"], flags=re.I)[0], flags=re.I).strip()[:80]
+        known = {"name": p["name"][:180], "short_name": short if len(short) > 1 else p["name"][:80], "category": next((c for pattern, c in GUESSES if re.search(pattern, p["name"], re.I)), "Other")}
+    amount = p["amount"] or round(p["units"] * p["price"], 2)
+    label = f"{quoted(user)}, {quoted(known['name'])}, {quoted(known['short_name'])}, {quoted(known['category'])}, {quoted(p['date'])}, {amount:.2f}"
+    if kind == "mf":
+        as_person(user, f"insert into public.funds (user_id, name, short_name, category, purchase_date, invested_amount, scheme_code, units, purchase_nav) values ({label}, {int(code)}, {p['units'] or 'null'}, {p['price'] or 'null'});")
+    else:
+        as_person(user, f"insert into public.etfs (user_id, name, short_name, category, purchase_date, invested_amount, symbol, exchange, quantity, avg_price) values ({label}, {quoted(code)}, 'NSE', {p['units']}, {p['price']});")
+
+
+def read_pdf(token, chat, reply, file_id, password):
+    path = telegram(token, "getFile", {"file_id": file_id})["file_path"]
+    try:
+        with urllib.request.urlopen(f"https://api.telegram.org/file/bot{token}/{urllib.parse.quote(path)}", timeout=60) as response:
+            pdf = response.read(6_000_000)
+    except OSError:
+        raise OSError("download failed") from None  # The address holds the bot's token.
+    body = json.dumps({"pdf": base64.b64encode(pdf).decode(), "password": password}).encode()
+    with urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:3020/bot-statement", body, {"Content-Type": "application/json", "x-bot-token": token}), timeout=90) as response:
+        found = json.load(response)
+    if found.get("wrongPassword"):
+        wait_for(chat, "password", file_id)
+        return reply.show("That password doesn't open the file. Send the one you chose when you asked for the statement." if password else "What's the PDF's password? It's the one you chose when you asked for the statement. I'll delete your message as soon as I've used it.", {"inline_keyboard": [[button("Cancel", "no")]]})
+    if found.get("problem"):
+        return reply.show(found["problem"])
+    wait_for(chat, "import", {"purchases": found["purchases"], "sold": found["sold"]})
+    lines = [f"• {f['name']}: {f['purchases']} purchase{'s' if f['purchases'] != 1 else ''}" + (f", {f['sales']} sale{'s' if f['sales'] != 1 else ''}" if f["sales"] else "") for f in found["funds"]]
+    skipped = [f"• {f['name']}: {f['problem']}" for f in found["left"]]
+    text = "I read your statement:\n\n" + "\n".join(lines[:15]) + ("\n\nLeft out:\n" + "\n".join(skipped[:5]) if skipped else "") + "\n\nImporting replaces what Poonji has for these funds. Other holdings stay as they are."
+    reply.show(text[:3900], {"inline_keyboard": [[button("Import", "import:yes"), button("Cancel", "no")]]})
+
+
+def save_statement(user, found):
+    known = {r["scheme_code"]: r for r in rows(f"select distinct on (scheme_code) scheme_code, name, short_name, category from public.funds where user_id = '{user}'")}
+    purchases = [{**p, **{k: known[p["scheme_code"]][k] for k in ("name", "short_name", "category")}} if p["scheme_code"] in known else p for p in found["purchases"]]
+    as_person(user, f"select public.import_statement({quoted(json.dumps(purchases))}::jsonb, {quoted(json.dumps(found['sold']))}::jsonb);")
+    return len(purchases)
+
+
 def connect(token, chat, code):
     if not re.fullmatch(r"[\w-]{16,64}", code):
         return None
@@ -126,7 +237,7 @@ def connect(token, chat, code):
                f"update public.telegram_links set chat_id = {chat}, last_sent = null where code = '{code}' and chat_id is null returning user_id;") or None
 
 
-def answer(token, chat, text, message=None):
+def answer(token, chat, text, message=None, sent=None):
     """`text` is a typed message, or the data of a pressed button when `message` is given."""
     reply = Reply(token, chat, message)
     command, _, rest = text.partition(" ")
@@ -139,6 +250,37 @@ def answer(token, chat, text, message=None):
     user = linked[0]["user_id"]
     if message is None and (command in ("/start", "/help") or re.fullmatch(r"\W*(hi+|hey+|hello+|help|menu|start|namaste)\W*", text.lower())):
         return reply.show(INTRO, folio.MENU)
+    document = (sent or {}).get("document")
+    if document:
+        if not (document.get("file_name") or "").lower().endswith(".pdf") or document.get("file_size", 0) > 5_000_000:
+            return reply.show("I can read CAMS statement PDFs, up to 5 MB.")
+        return read_pdf(token, chat, reply, document["file_id"], (sent.get("caption") or "").strip())
+    if message is None and waiting(chat, "password") and not text.startswith("/"):
+        file_id = waiting(chat, "password")
+        WAITING.pop(chat, None)
+        try:
+            telegram(token, "deleteMessage", {"chat_id": chat, "message_id": sent["message_id"]})
+        except OSError:
+            pass  # Old messages can't be deleted; the import still goes ahead.
+        return read_pdf(token, chat, reply, file_id, text.strip())
+    if message is not None and text == "no":
+        WAITING.pop(chat, None)
+        return reply.show("Cancelled. Nothing was changed.")
+    if message is not None and (text in ("add:yes", "import:yes") or text.startswith("pick:")):
+        kind = "pick" if text.startswith("pick:") else text.split(":")[0]
+        details = waiting(chat, kind)
+        WAITING.pop(chat, None)  # First, so pressing twice can't save twice.
+        chosen = details and kind == "pick" and details["choices"].get(text[5:])
+        if not details or (kind == "pick" and not chosen):
+            return reply.show("That was a while ago, so I've let it go. Please send it again.")
+        if kind == "pick":
+            if text.startswith("pick:etf:") and not details["units"]:
+                return reply.show(f"For {chosen['name']} I need the quantity and price, like: bought 10 {chosen['name']} at 95.50")
+            return offer(reply, chat, {**details, "instrument": text[5:], **chosen})
+        if kind == "add":
+            save_purchase(user, details)
+            return reply.show(f"Added: {describe(details)}.", folio.MENU)
+        return reply.show(f"Imported {save_statement(user, details)} purchases. Your portfolio is up to date.", folio.MENU)
     reply.footer = True
     action = text if message is not None else {"/holdings": "holdings", "/markets": "markets", "/stop": "stop"}.get(command.split("@")[0], "")
 
@@ -153,10 +295,18 @@ def answer(token, chat, text, message=None):
 
     lots, prices = folio.load_person(user)
     held = [l for l in lots if not l.get("sold")]
+    typed = message is None and not text.startswith("/")
+    purchase = ask.read_purchase(text, folio.TODAY_NOW()) if typed else None
+    if purchase:
+        reply.footer = False
+        return start_purchase(reply, chat, user, purchase, held)
     if not held:
         return reply.show("There are no holdings in your Poonji yet. Add one there and it will show up here.")
     if action == "holdings":
         return reply.show("Which one?", holdings_menu(held))
+    answered = ask.reply(text, held, prices, user, folio.TODAY_NOW()) if typed and not find(held, text) else None
+    if answered:
+        return reply.show(answered, folio.MENU)
     fund = re.fullmatch(r"fund:((?:mf|etf):[A-Z0-9&_-]{1,30}):(\d{1,4})", action)
     instrument, days = (fund[1], int(fund[2])) if fund else (None if message is not None or text.startswith("/") else find(held, text), 365)
     if instrument and any(l["instrument"] == instrument for l in held):
@@ -166,7 +316,7 @@ def answer(token, chat, text, message=None):
         view = fund_view(held, prices, instrument, days, details, peers)
         return reply.show(view[0], view[2], view[1]) if view else reply.show("There are no prices for this one yet. They usually arrive by tomorrow morning.", holdings_menu(held))
     if message is None and command != "/today":
-        return reply.show("I couldn't match that to one of your holdings. Pick one below, or tap a command.", holdings_menu(held))
+        return reply.show("I didn't understand that. Try a fund's name, \"how much did I gain this month?\", or \"5000 in small cap on 5 jan\". Or pick one below.", holdings_menu(held))
     chart = re.fullmatch(r"today:(\d{1,4})", action)
     days = int(chart[1]) if chart else 31
     ready = folio.summary(lots, prices, days or None)
@@ -186,7 +336,7 @@ def handle(token, update):
             telegram(token, "answerCallbackQuery", {"callback_query_id": press["id"]})
         else:
             telegram(token, "sendChatAction", {"chat_id": chat, "action": "typing"})
-        answer(token, chat, (press.get("data") if press else message.get("text")) or "", message if press else None)
+        answer(token, chat, (press.get("data") if press else message.get("text")) or "", message if press else None, message)
     except Exception as error:  # One bad message must not stop the bot. The token and the message stay out of the log.
         print(f"Answering failed: {type(error).__name__} {getattr(error, 'code', '')}", flush=True)
         try:

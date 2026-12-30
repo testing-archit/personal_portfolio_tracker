@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { savePush, saveSettings, stopPush } from "@/app/actions";
+import { finishPasskey, listPasskeys, removePasskey, savePush, saveSettings, startPasskey, stopPush } from "@/app/actions";
 import { Dialog } from "@/components/dialog";
+import { passkeysWork } from "@/components/face-login";
 import { useAction } from "@/components/toast";
+import { indiaDate } from "@/lib/dates";
+import { friendlyDate } from "@/lib/format";
+import { createPasskey } from "@/lib/passkey";
 import type { Settings as Choices } from "@/lib/types";
 
 function Switch({ label, note, on, disabled, onChange }: { label: string; note: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
@@ -52,6 +56,28 @@ function Notifications({ publicKey }: { publicKey: string | null }) {
   return <Switch label="Notifications" note={note} on={state === "on"} disabled={pending || (state !== "on" && state !== "off")} onChange={change} />;
 }
 
+function FaceId() {
+  const { pending, run } = useAction();
+  const [keys, setKeys] = useState<Awaited<ReturnType<typeof listPasskeys>> | null>(null);
+  useEffect(() => { listPasskeys().then(setKeys, () => setKeys([])); }, []);
+  const again = () => { listPasskeys().then(setKeys, () => {}); };
+  const add = () => run(async () => {
+    const ask = await startPasskey();
+    if (!ask) return { ok: false, message: "That isn't answering. Try again in a minute." };
+    try {
+      return await finishPasskey(ask.id, await createPasskey(ask.options));
+    } catch (error) {
+      return { ok: false, message: error instanceof Error && error.name === "InvalidStateError" ? "This device is already set up." : "Cancelled. Nothing was changed." };
+    }
+  }, again);
+  if (!passkeysWork()) return null;
+  return (
+    <div className="switch face-row"><span><strong>Face ID or fingerprint</strong><small>{keys?.length ? "Sign in without typing your password" : "Set it up on this device to sign in without a password"}</small>
+      {keys?.map((key) => <small key={key.id} className="key-line">{key.name}, added {friendlyDate(indiaDate(new Date(key.added)))} <button type="button" className="link-button" disabled={pending} onClick={() => run(() => removePasskey(key.id), again)}>Remove</button></small>)}</span>
+      <button type="button" className="quiet-button" onClick={add} disabled={pending || !keys}>{keys?.length ? "Add device" : "Set up"}</button></div>
+  );
+}
+
 export function Settings({ settings, publicKey, onClose }: { settings: Choices; publicKey: string | null; onClose: () => void }) {
   const { pending, run } = useAction();
   const [large, setLarge] = useState(() => localStorage.getItem("folio-large") === "1");
@@ -59,6 +85,7 @@ export function Settings({ settings, publicKey, onClose }: { settings: Choices; 
     <Dialog title="Settings" onClose={onClose}>
       <div className="switches">
         <Notifications publicKey={publicKey} />
+        <FaceId />
         <Switch label="Quiet mode" note="Weekly figures instead of daily ones, here and in your summaries" on={!!settings.quiet} disabled={pending} onChange={(quiet) => run(() => saveSettings({ quiet }))} />
         <Switch label="Large text" note="Only on this device" on={large} onChange={(on) => { setLarge(on); localStorage.setItem("folio-large", on ? "1" : "0"); document.documentElement.toggleAttribute("data-large", on); }} />
       </div>
