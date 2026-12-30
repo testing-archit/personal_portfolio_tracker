@@ -1,6 +1,6 @@
 # Folio
 
-A private, Vercel-ready mutual-fund portfolio tracker built with Next.js 16, Supabase Auth/Postgres, and daily NAV data from MFAPI's public AMFI-backed feed.
+A private, self-hosted mutual-fund portfolio tracker built with Next.js 16, Supabase Auth/Postgres, and daily NAV data from MFAPI's public AMFI-backed feed.
 
 ## Included
 
@@ -22,9 +22,14 @@ A private, Vercel-ready mutual-fund portfolio tracker built with Next.js 16, Sup
 5. Run `npm install`, then `npm run dev`.
 6. Sign in and click **Load my 4 purchases** once.
 
-## Deploy to Vercel
+## Deployment
 
-Import this folder into Vercel, add both environment variables from `.env.local`, and deploy. No service-role key is used or exposed.
+Runs with Docker Compose at https://portfolio.architgupta.tech, with its own Postgres, Supabase Auth and PostgREST. Everything is in `deploy/`:
+
+- **App changes deploy themselves.** `.github/workflows/ci-cd.yml` checks every push and pull request. When `main` passes, it publishes the image and Watchtower on the server pulls it.
+- **Changes in `deploy/` or `supabase/migrations/` do not.** Run `./deploy/deploy.sh`, and for a migration run it before pushing the code that needs it.
+- `backup.sh` runs nightly from cron on the server.
+- Secrets are generated on the server in `/srv/folio/.env` and are never committed. Public sign-up is off.
 
 ## Data note
 

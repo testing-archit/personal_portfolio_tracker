@@ -1,12 +1,11 @@
 import { ArrowUpRight, LockKeyhole } from "lucide-react";
 import { SubmitButton } from "@/components/submit-button";
+import { supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 import { login } from "./actions";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const configured = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  );
+  const configured = Boolean(supabaseUrl && supabaseKey);
 
   return (
     <main className="login-shell">

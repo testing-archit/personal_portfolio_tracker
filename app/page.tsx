@@ -50,7 +50,7 @@ export default async function Dashboard() {
           <section className="empty-state">
             <div className="empty-icon error"><AlertTriangle/></div>
             <p className="eyebrow">CONNECTION ISSUE</p>
-            <h2>Couldn't load your portfolio</h2>
+            <h2>Couldn&apos;t load your portfolio</h2>
             <p>We couldn&apos;t reach the database just now. Your data is safe — this is a connection hiccup, not data loss. Refresh in a moment to try again.</p>
           </section>
         </section>

@@ -1,0 +1,85 @@
+# Every push and pull request is checked. A push to main that passes is published to
+# GitHub's registry, and Watchtower on the server pulls it within a minute or so. GitHub
+# holds no key to the server. The last job waits until the live site runs the commit.
+name: CI/CD
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop halfway through a release
+
+env:
+  IMAGE: ghcr.io/testing-archit/personal_portfolio_tracker
+  URL: https://portfolio.architgupta.tech
+
+jobs:
+  checks:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit
+      - run: bash -n deploy/*.sh
+
+  image:
+    name: Build, try and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build --build-arg BUILD="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+      - name: Try the whole stack
+        run: bash deploy/smoke.sh "$IMAGE:$GITHUB_SHA" "$GITHUB_SHA"
+      - uses: docker/login-action@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload the image under its commit
+        if: github.ref == 'refs/heads/main'
+        run: docker push "$IMAGE:$GITHUB_SHA"
+
+  release:
+    name: Release
+    needs: [checks, image]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point latest at this commit
+        run: docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+      - name: Wait for the live site to switch over
+        # Turned on with the repository variable LIVE_CHECK=true once the server can pull the image.
+        if: vars.LIVE_CHECK == 'true'
+        run: |
+          for i in $(seq 60); do
+            build=$(curl -fsS --max-time 8 "$URL/healthz") || build=unreachable
+            echo "$i: live is $build"
+            [ "$build" = "$GITHUB_SHA" ] && exit 0
+            sleep 10
+          done
+          echo "::error::$URL did not switch to $GITHUB_SHA within 10 minutes"; exit 1
