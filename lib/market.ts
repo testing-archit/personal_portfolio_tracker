@@ -8,7 +8,7 @@ export type Prices = ReadonlyMap<string, PricePoint[]>;
 export const fundInstrument = (fund: Pick<Fund, "scheme_code">) => `mf:${fund.scheme_code}`;
 export const etfInstrument = (etf: Pick<Etf, "symbol">) => `etf:${etf.symbol}`;
 
-const INDEXES: Record<string, string> = { [NIFTY]: "^NSEI", "index:SENSEX": "^BSESN", "index:BANKNIFTY": "^NSEBANK", "fx:USDINR": "INR=X" };
+const INDEXES: Record<string, string> = { [NIFTY]: "^NSEI", "index:SENSEX": "^BSESN", "index:BANKNIFTY": "^NSEBANK", "index:INDIAVIX": "^INDIAVIX", "fx:USDINR": "INR=X" };
 const yahooTicker = (instrument: string) => INDEXES[instrument] ?? `${instrument.slice(4)}.NS`;
 
 async function get(url: string, timeoutMs: number) {
@@ -54,23 +54,28 @@ async function fromYahoo(instrument: string, range: "5d" | "1y" | "5y"): Promise
   return merge(points, price && time ? [{ date: day(time), price }] : []);
 }
 
-// Live ETF and index prices are kept in memory and refreshed behind the scenes, so a page
-// never waits for Yahoo when it has any price to show.
-const LIVE_FOR = 60_000;
-const live = new Map<string, { at: number; points: PricePoint[]; pending: Promise<PricePoint[]> | null }>();
+// Live prices are kept in memory and refreshed behind the scenes, so a page never waits for an
+// outside site when it has any price to show, and visitors never multiply the requests we make.
+type Memory<T> = { at: number; value: T | undefined; pending: Promise<T | undefined> | null };
+const memory = new Map<string, Memory<unknown>>();
 
-async function livePrices(instrument: string, hasHistory: boolean, range: "5d" | "1y" | "5y" = hasHistory ? "5d" : "5y"): Promise<PricePoint[]> {
-  const key = `${instrument} ${range}`;
-  const entry = live.get(key) ?? { at: 0, points: [], pending: null };
-  live.set(key, entry);
-  if (Date.now() - entry.at > LIVE_FOR && !entry.pending) {
-    entry.pending = orElse(`Yahoo ${instrument}`, entry.points, () => fromYahoo(instrument, range)).then((points) => {
-      Object.assign(entry, { at: Date.now(), points, pending: null });
-      return points;
+function remember<T>(key: string, freshFor: number, work: () => Promise<T>): { now: T | undefined; next: Promise<T | undefined> } {
+  const entry = (memory.get(key) ?? { at: 0, value: undefined, pending: null }) as Memory<T>;
+  memory.set(key, entry);
+  if (Date.now() - entry.at > freshFor && !entry.pending) {
+    entry.pending = orElse<T | undefined>(key, entry.value, work).then((value) => {
+      Object.assign(entry, { at: Date.now(), value, pending: null });
+      return value;
     });
   }
+  return { now: entry.value, next: entry.pending ?? Promise.resolve(entry.value) };
+}
+
+async function livePrices(instrument: string, hasHistory: boolean): Promise<PricePoint[]> {
+  const range = hasHistory ? "5d" : "5y";
+  const { now, next } = remember(`Yahoo ${instrument} ${range}`, 60_000, () => fromYahoo(instrument, range));
   // Only a symbol we know nothing about is worth waiting for.
-  return hasHistory || entry.points.length ? entry.points : (entry.pending ?? entry.points);
+  return now ?? (hasHistory ? [] : ((await next) ?? []));
 }
 
 type AmfiRow = { code: number; isins: string[]; name: string; nav: number; date: string };
@@ -123,10 +128,26 @@ export async function loadPrices(supabase: SupabaseClient, instruments: string[]
   return new Map(entries.map(([instrument, points]) => [instrument, since ? points.filter((point) => point.date >= since) : points]));
 }
 
-/** A year of the main indexes for the sign-in page, or fewer if they're slow to answer. */
-export async function loadMarkets() {
-  const markets = [["Nifty 50", NIFTY], ["Sensex", "index:SENSEX"], ["Bank Nifty", "index:BANKNIFTY"], ["US dollar", "fx:USDINR"]] as const;
-  const late = new Promise<PricePoint[]>((done) => setTimeout(() => done([]), 1500));
-  const loaded = await Promise.all(markets.map(async ([name, instrument]) => ({ name, instrument, points: await Promise.race([livePrices(instrument, false, "1y"), late]) })));
-  return loaded.filter((market) => market.points.length > 1);
+export type Quote = { name: string; price: number; change: number; prefix?: string; time?: string };
+
+/** GIFT Nifty trades in GIFT City until late at night. NSE publishes it with its market status. */
+async function fromNse(): Promise<Quote> {
+  const { giftnifty } = (await (await get("https://www.nseindia.com/api/marketStatus", 8000)).json()) as { giftnifty?: { LASTPRICE: number; PERCHANGE: number; TIMESTMP: string } };
+  if (!giftnifty || !(Number(giftnifty.LASTPRICE) > 0)) throw new Error("no GIFT Nifty in NSE's reply");
+  return { name: "GIFT Nifty", price: Number(giftnifty.LASTPRICE), change: Number(giftnifty.PERCHANGE), time: giftnifty.TIMESTMP.split(" ")[1] };
+}
+
+/** Main markets now, plus a year of the Nifty. Whatever hasn't answered within `patience` ms is left out. */
+export async function loadMarkets(patience = 1500): Promise<{ quotes: Quote[]; nifty: PricePoint[] }> {
+  const late = new Promise<undefined>((done) => setTimeout(done, patience));
+  const soon = async <T,>({ now, next }: { now: T | undefined; next: Promise<T | undefined> }) => now ?? (await Promise.race([next, late]));
+  const year = (instrument: string) => soon(remember(`Yahoo ${instrument} 1y`, 60_000, () => fromYahoo(instrument, "1y")));
+  const listed = [["Nifty 50", NIFTY], ["India VIX", "index:INDIAVIX"], ["Sensex", "index:SENSEX"], ["Bank Nifty", "index:BANKNIFTY"], ["US dollar", "fx:USDINR"]] as const;
+  const [gift, ...histories] = await Promise.all([soon(remember("NSE GIFT Nifty", 30_000, fromNse)), ...listed.map(([, instrument]) => year(instrument))]);
+  const quotes = listed.flatMap(([name, instrument], i): Quote[] => {
+    const [before, last] = (histories[i] ?? []).slice(-2);
+    return last ? [{ name, price: last.price, change: (last.price / before.price - 1) * 100, prefix: instrument.startsWith("fx:") ? "₹" : undefined }] : [];
+  });
+  if (gift) quotes.splice(quotes[0]?.name === "Nifty 50" ? 1 : 0, 0, gift);
+  return { quotes, nifty: histories[0] ?? [] };
 }

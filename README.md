@@ -12,6 +12,7 @@ A private, self-hosted tracker for mutual funds and ETFs, live at [portfolio.arc
 - Import of CAMS+KFintech statements, read in the browser so the PDF is never uploaded
 - Goals, with the monthly amount needed to reach each one
 - Optional evening summary on Telegram
+- Live market ticker with GIFT Nifty and India VIX
 - Works as an app from a phone's home screen
 - Each holding's trend, latest move, price range and long-term tax date
 - What made and lost money, and a day-by-day calendar

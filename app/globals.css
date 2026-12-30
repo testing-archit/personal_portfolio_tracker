@@ -198,6 +198,20 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 .legend .money { color: var(--ink-2); }
 .legend strong { text-align: right; font-weight: 600; }
 
+/* Live markets */
+.ticker { min-height: 38px; border-bottom: 1px solid var(--rule); }
+.ticker dl { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: min(1180px, 100% - 40px); height: 37px; margin-inline: auto; overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 13px; }
+.ticker dl > div { display: flex; align-items: baseline; gap: 6px; }
+.ticker dt { color: var(--ink-2); }
+.ticker dd { font-weight: 500; }
+.ticker dd small { margin-left: 3px; font-size: 12px; }
+.live-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--up); vertical-align: 2px; animation: blink 2s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
+.went-up { animation: flash-up 1.2s ease-out; }
+.went-down { animation: flash-down 1.2s ease-out; }
+@keyframes flash-up { from { color: var(--up); } }
+@keyframes flash-down { from { color: var(--down); } }
+
 /* Moving between views */
 .tab-line { position: absolute; inset: auto 0 -1px; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); view-transition-name: tab-line; }
 .topbar { view-transition-name: topbar; }
@@ -367,10 +381,10 @@ dialog::backdrop { background: rgb(16 24 40 / 0.45); }
 .market-chart { flex: 1; min-height: 160px; margin-top: 24px; position: relative; }
 .market-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .market-chart .line { fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linejoin: round; }
-.market-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); padding: 18px clamp(24px, 4vw, 56px); border-top: 1px solid var(--rule); background: var(--card); gap: 12px 24px; }
+.market-list { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; padding: 18px clamp(24px, 4vw, 56px); border-top: 1px solid var(--rule); background: var(--card); gap: 12px 24px; }
 .market-list dt { color: var(--ink-2); font-size: 13px; }
 .market-list dd { font-size: 16px; font-weight: 600; }
-.market-list dd small { font-size: 13px; font-weight: 500; }
+.market-list dd small { display: block; font-size: 13px; font-weight: 500; }
 .login form { display: grid; gap: 14px; }
 .login form > label { display: grid; gap: 5px; font-size: 13px; }
 .password { display: grid; grid-template-columns: 1fr auto; gap: 5px; font-size: 13px; }
@@ -393,6 +407,7 @@ dialog::backdrop { background: rgb(16 24 40 / 0.45); }
   .market-main { padding: 20px 20px 0; }
   .market-main strong { font-size: 24px; }
   .market-chart { min-height: 110px; margin-top: 12px; }
+  .ticker dl { width: 100%; padding: 0 12px; gap: 22px; }
   .market-list { grid-template-columns: repeat(3, auto); padding: 14px 20px; gap: 12px; }
   .market-list dd { font-size: 14px; }
   .market-list dd small { display: block; font-size: 12px; }
@@ -449,4 +464,4 @@ dialog::backdrop { background: rgb(16 24 40 / 0.45); }
   input, select { font-size: 16px !important; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
-@media print { .topbar, .tools, .chart-tools, .toasts, .page-head .back, .button, .link-button, .row-actions { display: none !important; } .privacy-on .money { filter: none; } body { background: #fff; } }
+@media print { .topbar, .ticker, .tools, .chart-tools, .toasts, .page-head .back, .button, .link-button, .row-actions { display: none !important; } .privacy-on .money { filter: none; } body { background: #fff; } }
