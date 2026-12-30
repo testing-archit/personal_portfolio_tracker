@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { signedPercent } from "@/lib/format";
 import type { Tick } from "@/lib/live";
+import { tickerSlug } from "@/lib/tickers";
 
-const level = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const level = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const clock = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
 const dated = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 
-function ago(time: number, now: number) {
+export function ago(time: number, now: number) {
   const seconds = Math.max(0, Math.round((now - time) / 1000));
   return seconds < 2 ? "just now" : seconds < 60 ? `${seconds} s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)} min ago` : dated.format(time);
 }
@@ -20,7 +22,8 @@ function Line({ points }: { points: number[] }) {
   return <svg className="tick-line" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path className="under" d={`${path}L200 48L0 48Z`} /><path className="edge" d={path} vectorEffect="non-scaling-stroke" /></svg>;
 }
 
-export function LiveBoard({ initial }: { initial: Tick[] }) {
+/** Prices that change as they're traded, for as long as the page is being looked at. */
+export function useTicks(initial: Tick[]) {
   const [ticks, setTicks] = useState(() => new Map(initial.map((tick) => [tick.id, { ...tick, went: "" }])));
   const [heard, setHeard] = useState<number | null>(null);
   const [connected, setConnected] = useState(false);
@@ -56,6 +59,11 @@ export function LiveBoard({ initial }: { initial: Tick[] }) {
     return () => { close(); clearInterval(timer); document.removeEventListener("visibilitychange", onView); };
   }, []);
 
+  return { ticks, heard, connected, now };
+}
+
+export function LiveBoard({ initial }: { initial: Tick[] }) {
+  const { ticks, heard, connected, now } = useTicks(initial);
   const groups = [...new Set([...ticks.values()].map((tick) => tick.group))];
   return (
     <>
@@ -67,7 +75,7 @@ export function LiveBoard({ initial }: { initial: Tick[] }) {
           <ul className="board">
             {[...ticks.values()].filter((tick) => tick.group === group).map((tick) => (
               <li key={tick.id} className={tick.change >= 0 ? "up" : "down"}>
-                <p className="tick-name">{tick.name}<span>{signedPercent(tick.change)}</span></p>
+                <p className="tick-name"><Link href={`/live/${tickerSlug(tick.name)}`}>{tick.name}</Link><span>{signedPercent(tick.change)}</span></p>
                 <p className="tick-price"><span key={tick.price} className={tick.went}>{tick.prefix}{level.format(tick.price)}</span></p>
                 <Line points={tick.line} />
                 <time dateTime={new Date(tick.time).toISOString()} suppressHydrationWarning>{ago(tick.time, now ?? tick.time + 3_600_001)}{tick.month ? <span>Past month</span> : null}</time>

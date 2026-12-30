@@ -17,9 +17,11 @@ type Props = {
   describe: (i: number) => string;
   tip: (i: number) => React.ReactNode;
   onActive?: (i: number | null) => void;
+  /** How to write the dates, when they carry a time as well. */
+  written?: { tip: (date: string) => string; axis: (date: string) => string };
 };
 
-export function LineChart({ label, dates, values, base, second, markers = [], describe, tip, onActive }: Props) {
+export function LineChart({ label, dates, values, base, second, markers = [], describe, tip, onActive, written }: Props) {
   const [active, setOwn] = useState<number | null>(null);
   const gradient = useId();
   const setActive = (i: number | null) => { if (i !== active) { setOwn(i); onActive?.(i); } };
@@ -35,7 +37,7 @@ export function LineChart({ label, dates, values, base, second, markers = [], de
   const line = path(values);
   const at = Math.min(active ?? last, last);
   const longSpan = dates[0].slice(0, 4) !== dates[last].slice(0, 4);
-  const axis = longSpan ? friendlyDate : shortDate;
+  const axis = written?.axis ?? (longSpan ? friendlyDate : shortDate);
 
   function onPointer(event: React.PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -63,7 +65,7 @@ export function LineChart({ label, dates, values, base, second, markers = [], de
         {markers.map((i) => <i key={i} className="marker" style={{ left: `${x(i)}%`, top: `${y(values[i])}%` }} />)}
         {active === null ? <i className="pulse" style={{ left: `${x(last)}%`, top: `${y(values[last])}%` }} /> : <>
           <i className="guide" style={{ left: `${x(at)}%` }}><b style={{ top: `${y(values[at])}%` }} /></i>
-          <div className="tip" style={at > last / 2 ? { right: `calc(${100 - x(at)}% + 12px)` } : { left: `calc(${x(at)}% + 12px)` }}><span>{friendlyDate(dates[at])}</span>{tip(at)}</div>
+          <div className="tip" style={at > last / 2 ? { right: `calc(${100 - x(at)}% + 12px)` } : { left: `calc(${x(at)}% + 12px)` }}><span>{(written?.tip ?? friendlyDate)(dates[at])}</span>{tip(at)}</div>
         </>}
       </div>
       <div className="axis" aria-hidden="true"><span>{axis(dates[0])}</span>{last > 3 ? <span>{axis(dates[Math.round(last / 2)])}</span> : null}<span>{axis(dates[last])}</span></div>

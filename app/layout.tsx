@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { LanguageProvider } from "@/components/language";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Opening, startOpening } from "@/components/opening";
@@ -26,10 +28,11 @@ export const viewport: Viewport = { themeColor: "#1c2027" };
 // Dark unless the person has chosen light; runs before the first paint so it never flashes.
 const applyTheme = 'try{if(localStorage.getItem("folio-theme")==="light")document.documentElement.dataset.theme="light";if(localStorage.getItem("folio-large")==="1")document.documentElement.dataset.large=""}catch{}';
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const language = (await cookies()).get("folio-language")?.value === "hi" ? "hi" : "en";
   return (
-    <html data-theme="dark" lang="en-IN" className={font.variable} suppressHydrationWarning>
-      <body><script dangerouslySetInnerHTML={{ __html: applyTheme + ";" + startOpening }} /><Opening /><Worker /><ToastProvider>{children}</ToastProvider></body>
+    <html data-theme="dark" lang={language === "hi" ? "hi" : "en-IN"} className={font.variable} suppressHydrationWarning>
+      <body><script dangerouslySetInnerHTML={{ __html: applyTheme + ";" + startOpening }} /><Opening /><Worker /><LanguageProvider language={language}><ToastProvider>{children}</ToastProvider></LanguageProvider></body>
     </html>
   );
 }

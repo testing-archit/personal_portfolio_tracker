@@ -435,6 +435,19 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 .live-head h1 { font-size: 20px; font-weight: 600; }
 .live-head p { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .live-dot.off { background: var(--ink-2); animation: none; }
+.tick-name a, .ticker dt a { color: inherit; text-decoration: none; }
+.tick-name a::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+.board li:hover { border-color: var(--ink-2); }
+.tick-name a:focus-visible { outline: none; } .tick-name a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ticker dl > div { position: relative; }
+.ticker dt a::after { content: ""; position: absolute; inset: -9px 0; }
+.ticker dl > div:hover dt { color: var(--ink); }
+.quote-now { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.quote-now small { margin-left: 10px; font-size: 15px; letter-spacing: 0; }
+.quote-when { color: var(--ink-2); }
+.span-bar { position: relative; height: 6px; margin: 8px 0 6px; border-radius: 3px; background: var(--rule); }
+.span-bar i { position: absolute; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); }
+.span-row { margin-top: 14px; } .span-row p { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; } .span-row > p:first-child { color: var(--ink-2); }
 .board-name { margin: 6px 0 10px; font-size: 14px; font-weight: 600; }
 .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .board li { position: relative; padding: 12px 14px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); overflow: hidden; }

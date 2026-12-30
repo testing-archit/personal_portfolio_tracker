@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 import { ImageResponse } from "next/og";
 import { APP_BY, APP_NAME } from "@/lib/brand";
 import { addDays, indiaDate } from "@/lib/dates";

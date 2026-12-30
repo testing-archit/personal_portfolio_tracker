@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { signedPercent } from "@/lib/format";
 import type { Quote } from "@/lib/market";
+import { tickerSlug } from "@/lib/tickers";
 
 const level = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -17,7 +18,7 @@ export function LiveQuotes({ initial, open }: { initial: Quote[]; open?: boolean
       if (quotes?.length) setState((now) => ({ quotes, before: new Map(now.quotes.map((quote) => [quote.name, quote.price])) }));
     };
     // Straight away when the server had nothing yet, then every 10 seconds.
-    const first = setTimeout(update, initial.length < 7 ? 1500 : 10_000);
+    const first = setTimeout(update, initial.length < 8 ? 1500 : 10_000);
     const timer = setInterval(update, 10_000);
     document.addEventListener("visibilitychange", update);
     return () => { clearTimeout(first); clearInterval(timer); document.removeEventListener("visibilitychange", update); };
@@ -30,7 +31,7 @@ export function LiveQuotes({ initial, open }: { initial: Quote[]; open?: boolean
         const moved = before === undefined || before === quote.price ? undefined : quote.price > before ? "went-up" : "went-down";
         return (
           <div key={quote.name}>
-            <dt>{quote.live ? <i className="live-dot" /> : null}{quote.name}</dt>
+            <dt>{quote.live ? <i className="live-dot" /> : null}{open ? <Link href={`/live/${tickerSlug(quote.name)}`} tabIndex={copy ? -1 : undefined}>{quote.name}</Link> : quote.name}</dt>
             <dd><span key={quote.price} className={moved}>{quote.prefix}{level.format(quote.price)}</span> <small className={quote.change >= 0 ? "up" : "down"}>{signedPercent(quote.change)}</small></dd>
           </div>
         );
@@ -39,5 +40,5 @@ export function LiveQuotes({ initial, open }: { initial: Quote[]; open?: boolean
   );
   // Four copies fill even a very wide screen; moving by half of them joins up without a jump.
   const track = state.quotes.length ? <div className="ticker-track">{[0, 1, 2, 3].map(set)}</div> : null;
-  return open ? <Link className="ticker" href="/live" aria-label="Open live markets">{track}</Link> : <section className="ticker" aria-label="Live markets" tabIndex={0}>{track}</section>;
+  return <section className="ticker" aria-label="Live markets" tabIndex={open ? undefined : 0}>{track}</section>;
 }

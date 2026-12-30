@@ -88,6 +88,7 @@ export function Settings({ settings, publicKey, onClose }: { settings: Choices; 
         <FaceId />
         <Switch label="Quiet mode" note="Weekly figures instead of daily ones, here and in your summaries" on={!!settings.quiet} disabled={pending} onChange={(quiet) => run(() => saveSettings({ quiet }))} />
         <Switch label="Large text" note="Only on this device" on={large} onChange={(on) => { setLarge(on); localStorage.setItem("folio-large", on ? "1" : "0"); document.documentElement.toggleAttribute("data-large", on); }} />
+        <label className="switch"><span><strong>Language</strong><small>Menus, headings and labels. Longer text stays in English</small></span><select value={settings.language ?? "en"} disabled={pending} onChange={(event) => run(() => saveSettings({ language: event.target.value === "hi" ? "hi" : "en" }))}><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
       </div>
     </Dialog>
   );

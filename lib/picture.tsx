@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { COIN, MARK } from "@/lib/brand";

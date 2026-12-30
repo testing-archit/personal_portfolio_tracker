@@ -1,13 +1,15 @@
 import { fromNse, getJson, niftyYear, type Quote } from "@/lib/market";
+import { tickerSlug } from "@/lib/tickers";
 import type { PricePoint } from "@/lib/types";
 
 export type Tick = { id: string; name: string; group: string; prefix: string; price: number; change: number; /** When this price was traded, in ms. */ time: number; line: number[]; /** The line is the past month, not today. */ month?: boolean };
 
 const LISTED: [id: string, name: string, group: string, prefix?: string][] = [
   ["^NSEI", "Nifty 50", "India"], ["GIFT", "GIFT Nifty", "India"], ["^BSESN", "Sensex", "India"], ["^NSEBANK", "Bank Nifty", "India"], ["^CNXIT", "Nifty IT", "India"], ["^INDIAVIX", "India VIX", "India"],
-  ["BZ=F", "Brent crude", "Commodities and currencies", "$"], ["CL=F", "US crude", "Commodities and currencies", "$"], ["GC=F", "Gold, an ounce", "Commodities and currencies", "$"], ["SI=F", "Silver, an ounce", "Commodities and currencies", "$"], ["INR=X", "US dollar", "Commodities and currencies", "₹"], ["EURINR=X", "Euro", "Commodities and currencies", "₹"], ["BTC-USD", "Bitcoin", "Commodities and currencies", "$"],
+  ["BZ=F", "Brent crude", "Commodities and currencies", "$"], ["CL=F", "US crude", "Commodities and currencies", "$"], ["GC=F", "Gold, an ounce", "Commodities and currencies", "$"], ["SI=F", "Silver, an ounce", "Commodities and currencies", "$"], ["DX-Y.NYB", "Dollar index", "Commodities and currencies"], ["INR=X", "US dollar", "Commodities and currencies", "₹"], ["EURINR=X", "Euro", "Commodities and currencies", "₹"], ["BTC-USD", "Bitcoin", "Commodities and currencies", "$"],
   ["^GSPC", "S&P 500", "World"], ["^IXIC", "Nasdaq", "World"], ["^DJI", "Dow Jones", "World"], ["^N225", "Nikkei 225", "World"], ["^HSI", "Hang Seng", "World"],
 ];
+export const tickerFor = (slug: string) => { const found = LISTED.find((item) => tickerSlug(item[1]) === slug); return found ? { id: found[0], name: found[1], prefix: found[3] ?? "" } : null; };
 const YAHOO = LISTED.map(([id]) => id).filter((id) => id !== "GIFT");
 
 type Listener = (ticks: Tick[]) => void;
@@ -79,7 +81,7 @@ export async function loadTicks(patience = 2500): Promise<Tick[]> {
   return snapshot();
 }
 
-const TICKER = ["^NSEI", "GIFT", "^INDIAVIX", "^BSESN", "^NSEBANK", "BZ=F", "INR=X"];
+const TICKER = ["^NSEI", "GIFT", "^INDIAVIX", "^BSESN", "^NSEBANK", "BZ=F", "DX-Y.NYB", "INR=X"];
 
 /** The moving strip, and a year of the Nifty for the sign-in page. */
 export async function loadMarkets(patience = 1500): Promise<{ quotes: Quote[]; nifty: PricePoint[] }> {

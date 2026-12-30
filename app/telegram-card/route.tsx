@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 import { timingSafeEqual } from "node:crypto";
 import { ImageResponse } from "next/og";
 import { amcLogo } from "@/lib/amc";
