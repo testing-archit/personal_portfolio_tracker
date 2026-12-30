@@ -10,7 +10,7 @@
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker&logoColor=white)
 ![PWA installable](https://img.shields.io/badge/PWA-installable-5a0fc8?logo=pwa&logoColor=white)
 
-Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual funds, ETFs and everything else you own, live at [portfolio.architgupta.tech](https://portfolio.architgupta.tech) (sign-in required).
+Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual funds, ETFs and everything else you own, live at [portfolio.architgupta.tech](https://portfolio.architgupta.tech) (sign-in required). Its calculators and guides are open to everyone at [poonji.architgupta.tech](https://poonji.architgupta.tech).
 
 ## Features
 
@@ -47,6 +47,16 @@ Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual f
 | Data | Our own Postgres 19 on the server, through PostgREST. Nothing is stored with Supabase the company; only its open-source login server is used |
 | Server jobs | Python scripts run by cron, and the Telegram bot as a service |
 | Hosting | Docker Compose behind Caddy; only the app is reachable from outside |
+
+### The public site
+
+One app answers at two addresses. `next.config.ts` turns every path on the public one into a page under `app/(site)/site`, so no private page can be opened there; CI checks this. The private app is in `app/(app)` and stays out of search engines.
+
+- **Pages** are listed in `lib/site.ts`, which also makes their titles, descriptions, structured data, sharing pictures, `sitemap.xml` and `llms.txt`. Update `checked` only after checking a page's facts again.
+- **Caching**: pages are pre-made and renewed at most hourly (ISR). Their headers let a CDN keep them for the same time.
+- **Visits** are counted without cookies or IP addresses: `ssh tiffin-relay bash -s < deploy/visits.sh`.
+- **Fund prices aren't shown there.** AMFI's terms allow personal use only, and NSE needs a licence.
+- **Store listings** are drafted in [`docs/store-listing.md`](docs/store-listing.md).
 
 ### Where prices come from
 

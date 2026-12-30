@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { Loader2, ScanFace } from "lucide-react";
-import { finishFaceLogin, startFaceLogin } from "@/app/login/actions";
+import { finishFaceLogin, startFaceLogin } from "@/app/(app)/login/actions";
 import { askPasskey } from "@/lib/passkey";
 
 export const passkeysWork = () => typeof PublicKeyCredential !== "undefined";

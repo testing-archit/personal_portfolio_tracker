@@ -60,6 +60,19 @@ export function bill(gains: Gain[], slabRate: number): Bill {
   return { ...totals, tax: (due / 100) * CESS, allowanceUsed, allowanceLeft: ALLOWANCE - allowanceUsed };
 }
 
+export const SALE_KINDS = { equity: ["Flexi Cap", "mutual_fund"], debt: ["Debt", "mutual_fund"], goldEtf: ["Gold ETF", "etf"], goldFund: ["Gold ETF", "mutual_fund"] } as const;
+export type SaleKind = keyof typeof SALE_KINDS;
+
+/** What one sale adds to the year's tax, for the public calculator. `used` is long-term equity gain already made this year. */
+export function saleTax({ kind, boughtOn, soldOn, cost, proceeds, used, slab }: { kind: SaleKind; boughtOn: string; soldOn: string; cost: number; proceeds: number; used: number; slab: number }) {
+  const [category, instrumentType] = SALE_KINDS[kind];
+  const holding = { category, instrumentType } as Holding;
+  const sale = toGain(holding, { boughtOn, soldOn, units: 1, cost, proceeds });
+  const before: Gain = { holding: { category: "Flexi Cap", instrumentType: "mutual_fund" } as Holding, boughtOn: null, soldOn, units: 1, cost: 0, proceeds: used, gain: used, long: true };
+  const covered = kind === "equity" && sale.long ? Math.min(Math.max(0, sale.gain), Math.max(0, ALLOWANCE - used)) : 0;
+  return { gain: sale.gain, long: sale.long, longFrom: longTermFrom(holding, boughtOn), covered, tax: Math.max(0, bill([before, sale], slab).tax - bill([before], slab).tax), rate: sale.long ? LONG : kind === "equity" ? SHORT_EQUITY : slab };
+}
+
 /** Exit loads read "1%, if redeemed within 180 days." Null when there is none or it's worded some other way. */
 export function exitLoad(text: string | null | undefined): { percent: number; days: number; /** Share of the units that can leave without a charge. */ free: number } | null {
   // The charge is the last percentage before "within": an earlier one can be the part that's let off.

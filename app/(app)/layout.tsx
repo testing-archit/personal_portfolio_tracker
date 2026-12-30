@@ -6,10 +6,10 @@ import { Opening, startOpening } from "@/components/opening";
 import { ToastProvider } from "@/components/toast";
 import { Worker } from "@/components/worker";
 import { APP_BY, APP_NAME } from "@/lib/brand";
-import "./globals.css";
+import "@/app/globals.css";
 
 // Kept in the repo so a build downloads nothing.
-const font = localFont({ src: "../assets/fonts/Onest-latin.woff2", variable: "--font-text", weight: "100 900" });
+const font = localFont({ src: "../../assets/fonts/Onest-latin.woff2", variable: "--font-text", weight: "100 900" });
 
 // iPhones show a plain picture until the page arrives, and only accept one of their exact size. It is
 // the opening's own blue, so the two join up. [width, height, pixel ratio]
@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   title: `${APP_NAME} ${APP_BY}`,
   applicationName: APP_NAME,
   appleWebApp: { title: APP_NAME, startupImage: PHONES.map(([w, h, ratio]) => ({ url: `/launch/${w * ratio}x${h * ratio}.png`, media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)` })) },
+  robots: { index: false, follow: false },
   description: "A private view of your mutual funds and ETFs.",
 };
 
