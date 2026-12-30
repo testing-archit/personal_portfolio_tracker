@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Ranges } from "@/components/line-chart";
 import { standing, type Peers, type Years } from "@/lib/details";
-import { friendlyDate, signedPercent } from "@/lib/format";
+import { friendlyDate, signedPercent, tone } from "@/lib/format";
 
 const PERIODS: Record<string, Years> = { "1Y": "1", "3Y": "3", "5Y": "5" };
 const COLUMNS = 34;
@@ -46,7 +46,7 @@ export function PeerChart({ peers, code }: { peers: Peers; code: string }) {
         ))}
       </svg>
       <p className="peer-scale"><span>{signedPercent(low, 1)}</span><span>{signedPercent(high, 1)}</span></p>
-      <p className="peer-shown" aria-live="polite"><span>{shown.code === code ? "This fund" : shown.name}</span><strong className={shown.value >= 0 ? "up" : "down"}>{signedPercent(shown.value, 1)}</strong></p>
+      <p className="peer-shown" aria-live="polite"><span>{shown.code === code ? "This fund" : shown.name}</span><strong className={tone(shown.value)}>{signedPercent(shown.value, 1)}</strong></p>
       <p className="peer-shown"><span><i />Category average</span><strong>{signedPercent(average, 1)}</strong></p>
       <p className="hint">Direct plans{peers.date ? `, ${friendlyDate(peers.date)}` : ""}. A high rank one year often doesn&apos;t last.</p>
     </div>

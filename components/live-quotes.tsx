@@ -2,7 +2,7 @@
 
 import { QuickLink } from "@/components/quick-link";
 import { useEffect, useState } from "react";
-import { signedPercent } from "@/lib/format";
+import { signedPercent, tone } from "@/lib/format";
 import type { Quote } from "@/lib/market";
 import { tickerSlug } from "@/lib/tickers";
 
@@ -32,7 +32,7 @@ export function LiveQuotes({ initial, open }: { initial: Quote[]; open?: boolean
         return (
           <div key={quote.name}>
             <dt>{quote.live ? <i className="live-dot" /> : null}{open ? <QuickLink href={`/live/${tickerSlug(quote.name)}`} tabIndex={copy ? -1 : undefined}>{quote.name}</QuickLink> : quote.name}</dt>
-            <dd><span key={quote.price} className={moved}>{quote.prefix}{level.format(quote.price)}</span> <small className={quote.change >= 0 ? "up" : "down"}>{signedPercent(quote.change)}</small></dd>
+            <dd><span key={quote.price} className={moved}>{quote.prefix}{level.format(quote.price)}</span> <small className={tone(quote.change)}>{signedPercent(quote.change)}</small></dd>
           </div>
         );
       })}

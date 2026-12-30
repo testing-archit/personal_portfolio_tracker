@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarClock, ChevronRight, Flag, Flame, History, Sparkles } from "lucide-react";
-import { compactInr, friendlyDate, inr, shortDate, signedPercent } from "@/lib/format";
+import { compactInr, friendlyDate, inr, shortDate, signedPercent, tone } from "@/lib/format";
 import type { milestones, onThisDay, whyItMoved } from "@/lib/insights";
 
 type Props = {
@@ -15,7 +15,7 @@ export function Today({ greeting, quiet, why, soon, sip, marks, months, past, no
     <section className="today">
       <p className="today-line"><strong>{greeting}.</strong> {soon && soon.days <= 15 ? <><Link href="/tax">{soon.name}</Link> becomes long-term in {soon.days} day{soon.days === 1 ? "" : "s"}, which usually means less tax.</>
         : sip?.tomorrow ? <>Your <span className="money">{inr.format(sip.amount)}</span> SIP into {sip.name} is due on {shortDate(sip.date)}.</>
-        : why && !quiet ? <><Link href={`/holding/${why.id}`}>{why.name}</Link> moved <span className={why.percent >= 0 ? "up" : "down"}>{signedPercent(why.percent)}</span> on the last trading day and {why.text}</>
+        : why && !quiet ? <><Link href={`/holding/${why.id}`}>{why.name}</Link> moved <span className={tone(why.percent)}>{signedPercent(why.percent)}</span> on the last trading day and {why.text}</>
         : quiet ? "Quiet mode is on, so you see weekly figures." : "Nothing needs your attention."}</p>
       <ul className="today-cards">
         <li><Link href="/recap"><Sparkles size={17} /><span><b>Your week</b><small>A short recap</small></span><ChevronRight size={15} /></Link></li>

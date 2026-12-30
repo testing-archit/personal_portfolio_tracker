@@ -1,6 +1,7 @@
 import { PeerChart } from "@/components/peer-chart";
 import type { FundFacts, Peers } from "@/lib/details";
 import { friendlyDate, inr } from "@/lib/format";
+import { CardHead } from "@/components/card-head";
 
 const RISKS = ["Low", "Low to Moderate", "Moderate", "Moderately High", "High", "Very High"];
 
@@ -28,7 +29,7 @@ function RiskDial({ risk }: { risk: string }) {
 }
 
 export function AboutFund({ facts, value }: { facts: FundFacts | null; value: number }) {
-  if (!facts) return <section className="card"><div className="card-head"><h2>About this fund</h2></div><p className="hint">Details for a new fund usually arrive within 10 minutes. Some funds, including regular plans, aren&apos;t covered.</p></section>;
+  if (!facts) return <section className="card"><CardHead title="About this fund" /><p className="hint">Details for a new fund usually arrive within 10 minutes. Some funds, including regular plans, aren&apos;t covered.</p></section>;
   const rows: [string, React.ReactNode][] = [];
   if (facts.fee) rows.push(["Yearly fee", <>{facts.fee}%<small>About <span className="money">{inr.format((value * facts.fee) / 100)}</span> a year on what you hold, already taken out of the NAV</small></>]);
   if (facts.sizeCrore) rows.push(["Fund size", `₹${Math.round(facts.sizeCrore).toLocaleString("en-IN")} crore`]);
@@ -52,7 +53,7 @@ export function CategoryCard({ category, facts, peers }: { category: string; fac
   if (!about && !peers) return null;
   return (
     <section className="card">
-      <div className="card-head"><h2>{category === "Gold ETF" ? "About gold ETFs" : `${category} funds`}</h2></div>
+      <CardHead title={<>{category === "Gold ETF" ? "About gold ETFs" : `${category} funds`}</>} />
       {about ? <p className="objective">{about}</p> : null}
       {facts && peers ? <PeerChart peers={peers} code={facts.source} /> : null}
     </section>

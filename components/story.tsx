@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Share2, X } from "lucide-react";
 import { Badge } from "@/components/badge";
 import { sharePicture } from "@/lib/share";
+import { tone } from "@/lib/format";
 
 export type Slide = { title: string; text: string; big?: string; tone?: boolean } & (
   | { kind: "line"; points: number[]; whole?: boolean }
@@ -32,7 +33,7 @@ function Art({ slide }: { slide: Slide }) {
     return <ul className={slide.kind === "versus" ? "story-bars versus" : "story-bars"}>{slide.bars.slice(0, 7).map((bar, i) => (
       <li key={bar.name} style={{ "--i": i } as React.CSSProperties}>
         {bar.category ? <Badge name={bar.name} category={bar.category} /> : null}
-        <div><p><span>{bar.name}</span><b className={bar.value >= 0 ? "up" : "down"}>{percent(bar.value)}</b></p><i className={bar.value >= 0 ? "rising" : "falling"}><i style={{ width: `${Math.max(2, (Math.abs(bar.value) / most) * 100)}%` }} /></i>{bar.note ? <small className="money">{bar.note}</small> : null}</div>
+        <div><p><span>{bar.name}</span><b className={tone(bar.value)}>{percent(bar.value)}</b></p><i className={bar.value >= 0 ? "rising" : "falling"}><i style={{ width: `${Math.max(2, (Math.abs(bar.value) / most) * 100)}%` }} /></i>{bar.note ? <small className="money">{bar.note}</small> : null}</div>
       </li>
     ))}</ul>;
   }

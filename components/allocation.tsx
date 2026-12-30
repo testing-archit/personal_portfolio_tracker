@@ -4,6 +4,7 @@ import { useState } from "react";
 import { compactInr } from "@/lib/format";
 import { categoryColor } from "@/lib/palette";
 import type { Holding } from "@/lib/types";
+import { CardHead } from "@/components/card-head";
 
 export function Allocation({ holdings, current }: { holdings: Holding[]; current: number }) {
   const [active, setActive] = useState<string | null>(null);
@@ -15,7 +16,7 @@ export function Allocation({ holdings, current }: { holdings: Holding[]; current
   const gap = parts.length > 1 ? 1.2 : 0;
   return (
     <section className="card">
-      <div className="card-head"><h2>Where it&apos;s invested</h2></div>
+      <CardHead title={<>Where it&apos;s invested</>} />
       <div className="allocation" onPointerLeave={() => setActive(null)}>
         <div className="donut">
           <svg viewBox="0 0 120 120" aria-hidden="true">

@@ -9,6 +9,7 @@ import { useAction } from "@/components/toast";
 import { friendlyDate, inr } from "@/lib/format";
 import type { Asset, AssetKind } from "@/lib/types";
 import { KINDS } from "@/lib/wealth";
+import { CardHead } from "@/components/card-head";
 
 export type Valued = Asset & { value: number | null; ends: string | null };
 
@@ -38,7 +39,7 @@ export function Assets({ assets, today }: { assets: Valued[]; today: string }) {
   const note = (asset: Valued) => asset.kind === "gold" ? `${asset.grams} g` : asset.kind === "loan" ? (asset.ends ? `${asset.rate ?? 0}%, ends ${friendlyDate(asset.ends)}` : `${asset.rate ?? 0}%`) : [asset.rate ? `${asset.rate}%` : "", asset.end_date ? `${asset.end_date < today ? "matured" : "matures"} ${friendlyDate(asset.end_date)}` : asset.rate ? "" : `as on ${friendlyDate(asset.as_of)}`].filter(Boolean).join(", ");
   return (
     <section className="card">
-      <div className="card-head"><div><h2>Everything else</h2><p>Deposits, provident fund, NPS, gold, property and loans.</p></div><button className="button" onClick={() => setEditing("new")}><Plus size={16} />Add</button></div>
+      <CardHead title="Everything else" note="Deposits, provident fund, NPS, gold, property and loans."><button className="button" onClick={() => setEditing("new")}><Plus size={16} />Add</button></CardHead>
       {assets.length ? (
         <ul className="lines">
           {assets.map((asset) => (

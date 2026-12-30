@@ -10,6 +10,7 @@ import { categoryHex } from "@/lib/palette";
 import { Brand, fonts } from "@/lib/picture";
 import { getDailyMovement, getSeries, priceOn } from "@/lib/portfolio";
 import { createClient } from "@/lib/supabase/server";
+import { worth } from "@/lib/totals";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +31,8 @@ export async function GET(request: Request) {
   if (!move) return new Response("Nothing to share yet", { status: 404 });
   const nifty = prices.get(NIFTY) ?? [];
   const [then, now] = [priceOn(nifty, from > start ? from : start), priceOn(nifty, end)];
-  const total = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
-  const mix = [...Map.groupBy(holdings, (holding) => holding.category)].map(([name, items]) => ({ name, share: (items.reduce((sum, item) => sum + item.currentValue, 0) / total) * 100 })).sort((a, b) => b.share - a.share);
+  const total = worth(holdings);
+  const mix = [...Map.groupBy(holdings, (holding) => holding.category)].map(([name, items]) => ({ name, share: (worth(items) / total) * 100 })).sort((a, b) => b.share - a.share);
   const tone = (value: number) => (value >= 0 ? "#34d399" : "#ff6b70");
   const compare = then && now ? (now / then - 1) * 100 : null;
   return new ImageResponse(

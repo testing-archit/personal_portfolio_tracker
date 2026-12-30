@@ -7,6 +7,7 @@ import { ActionForm } from "@/components/action-form";
 import { Dialog } from "@/components/dialog";
 import { useAction } from "@/components/toast";
 import type { KeptRecord } from "@/lib/types";
+import { CardHead } from "@/components/card-head";
 
 export function Records({ records }: { records: KeptRecord[] }) {
   const [editing, setEditing] = useState<KeptRecord | "new" | null>(null);
@@ -15,7 +16,7 @@ export function Records({ records }: { records: KeptRecord[] }) {
   const was = editing === "new" ? null : editing;
   return (
     <section className="card">
-      <div className="card-head"><div><h2>Folios and nominees</h2><p>What your family would need to find everything. Only you can see this list.</p></div><button className="button" onClick={() => setEditing("new")}><Plus size={16} />Add</button></div>
+      <CardHead title="Folios and nominees" note="What your family would need to find everything. Only you can see this list."><button className="button" onClick={() => setEditing("new")}><Plus size={16} />Add</button></CardHead>
       {records.length ? (
         <ul className="lines">
           {records.map((record) => (

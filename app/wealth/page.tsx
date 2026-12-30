@@ -14,6 +14,8 @@ import { goldGram } from "@/lib/market";
 import { createClient } from "@/lib/supabase/server";
 import type { Asset, KeptRecord, Share } from "@/lib/types";
 import { assetValue, KINDS, loanEnds } from "@/lib/wealth";
+import { paidFor } from "@/lib/totals";
+import { CardHead } from "@/components/card-head";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Net worth" };
@@ -41,7 +43,7 @@ export default async function WealthPage() {
   ].filter((part) => part.value > 0).sort((a, b) => b.value - a.value);
   const have = parts.reduce((sum, part) => sum + part.value, 0);
   const owe = valued.reduce((sum, asset) => sum + (asset.kind === "loan" ? (asset.value ?? 0) : 0), 0);
-  const invested = portfolio.holdings.reduce((sum, holding) => sum + holding.invested_amount, 0);
+  const invested = paidFor(portfolio.holdings);
   const members = [{ id: null, name: "You", value: funds + stocks, invested }, ...family];
   const together = members.reduce((sum, member) => sum + member.value, 0);
   const paid = members.reduce((sum, member) => sum + member.invested, 0);
@@ -59,7 +61,7 @@ export default async function WealthPage() {
         <Assets assets={valued} today={today} />
         <div className="grid even">
           <section className="card">
-            <div className="card-head"><div><h2>Family</h2><p>{family.length ? "Everyone who shares their portfolio with you." : "When someone in your family invites you, their portfolio appears here and is added up with yours."}</p></div></div>
+            <CardHead title="Family" note={<>{family.length ? "Everyone who shares their portfolio with you." : "When someone in your family invites you, their portfolio appears here and is added up with yours."}</>} />
             {family.length ? <><p className="big money">{inr.format(together)}<small className={together >= paid ? "up" : "down"}> {signedPercent((together / paid - 1) * 100)}</small></p>
               <ul className="lines">{members.map((member) => <li key={member.id ?? "me"}><span className="grow"><strong>{member.name}</strong><small className={member.value >= member.invested ? "up" : "down"}><span className="money">{signedInr(member.value - member.invested)}</span> {member.invested ? signedPercent((member.value / member.invested - 1) * 100) : ""}</small></span><strong className="money">{inr.format(member.value)}</strong>{member.id ? <><LeaveShare id={member.id} name={member.name} /><Link className="icon-button" href={`/family/${member.id}`} aria-label={`Open ${member.name}'s portfolio`}><ChevronRight size={17} /></Link></> : null}</li>)}</ul></> : null}
           </section>

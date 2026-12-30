@@ -18,7 +18,7 @@ import { Unavailable } from "@/components/unavailable";
 import { Xray } from "@/components/xray";
 import { APP_NAME } from "@/lib/brand";
 import { addDays, addMonths, daysBetween, indiaDate } from "@/lib/dates";
-import { friendlyDate, shortDate, signedInr, signedPercent } from "@/lib/format";
+import { friendlyDate, shortDate, signedInr, signedPercent, tone } from "@/lib/format";
 import { milestones, onThisDay, periodMove, streak, whyItMoved } from "@/lib/insights";
 import { loadPortfolio } from "@/lib/load";
 import { NIFTY } from "@/lib/market";
@@ -28,6 +28,7 @@ import { dueDates } from "@/lib/sips";
 import { longTermFrom } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
 import type { PricePoint } from "@/lib/types";
+import { paidFor, worth } from "@/lib/totals";
 
 export const dynamic = "force-dynamic";
 
@@ -55,8 +56,8 @@ export default async function Dashboard() {
 
   const series = getSeries(all, prices, start);
   const movements = getDailyMovement(series);
-  const invested = holdings.reduce((sum, item) => sum + item.invested_amount, 0);
-  const current = holdings.reduce((sum, item) => sum + item.currentValue, 0);
+  const invested = paidFor(holdings);
+  const current = worth(holdings);
   const nifty = getNiftyComparison(series, prices.get(NIFTY) ?? []);
   const putIn = all.reduce((sum, item) => sum + item.invested_amount + item.sold.reduce((cost, part) => cost + part.cost, 0), 0);
   const { net } = series.at(-1)!;
@@ -81,7 +82,7 @@ export default async function Dashboard() {
   const soon = waiting.sort((a, b) => a.days - b.days)[0] ?? null;
   const due = sips.filter((sip) => !sip.paused).flatMap((sip) => dueDates(sip, addDays(today, -1), addDays(today, 40)).slice(0, 1).map((item) => ({ ...item, name: sip.short_name, tomorrow: daysBetween(today, item.date) <= 1 })));
   const nextSip = due.sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
-  const yearly = xirr(all.filter((holding) => holding.firstDate).flatMap((holding) => holding.flows), dated.reduce((sum, item) => sum + item.currentValue, 0), today);
+  const yearly = xirr(all.filter((holding) => holding.firstDate).flatMap((holding) => holding.flows), worth(dated), today);
   const months = Math.floor(daysBetween(start, today) / 30.44);
   const fundDate = holdings.filter((item) => item.instrumentType === "mutual_fund").flatMap((item) => item.priceDate ?? []).sort().at(-1);
 
@@ -93,7 +94,7 @@ export default async function Dashboard() {
           <Today greeting={greeting} quiet={quiet} why={whyItMoved(holdings)} soon={soon} sip={nextSip} marks={milestones(series, start, today)} months={streak(all, today)} past={onThisDay(series, today)} now={current} year={today.slice(5, 7) === "12" ? "Your year so far" : today.slice(5, 7) === "01" ? `Your ${Number(today.slice(0, 4)) - 1}` : null} />
           <Hero series={series} nifty={nifty} current={current} invested={invested}>
             <dl className="hero-stats">
-              {quiet ? (week ? <div><dt>This week</dt><dd className={week.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(week.amount)}</span><small>{signedPercent(week.percent)}</small></dd></div> : null) : latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={latest.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}
+              {quiet ? (week ? <div><dt>This week</dt><dd className={tone(week.amount)}><span className="money">{signedInr(week.amount)}</span><small>{signedPercent(week.percent)}</small></dd></div> : null) : latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={tone(latest.amount)}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}
               {niftyPercent !== null ? <div><dt>Against Nifty 50</dt><dd className={overall >= niftyPercent ? "up" : "down"}>{Math.abs(overall - niftyPercent).toFixed(1)}% {overall >= niftyPercent ? "ahead" : "behind"}</dd></div> : null}
             </dl>
           </Hero>
@@ -102,7 +103,7 @@ export default async function Dashboard() {
         </TabPanel>
         <TabPanel id="analysis">
           <dl className="card summary">
-            <div><dt><Term word="xirr" /></dt>{yearly === null ? <><dd>Not yet</dd><dd className="note">Needs a month of history</dd></> : <><dd className={yearly >= 0 ? "up" : "down"}>{signedPercent(yearly, 1)}</dd><dd className="note">{undated.length ? `Leaves out ${undated.length === 1 ? undated[0].short_name : `${undated.length} holdings`}: no purchase date` : months < 12 ? `Early figure, from ${months} month${months === 1 ? "" : "s"}` : "Counts when you invested"}</dd></>}</div>
+            <div><dt><Term word="xirr" /></dt>{yearly === null ? <><dd>Not yet</dd><dd className="note">Needs a month of history</dd></> : <><dd className={tone(yearly)}>{signedPercent(yearly, 1)}</dd><dd className="note">{undated.length ? `Leaves out ${undated.length === 1 ? undated[0].short_name : `${undated.length} holdings`}: no purchase date` : months < 12 ? `Early figure, from ${months} month${months === 1 ? "" : "s"}` : "Counts when you invested"}</dd></>}</div>
             {niftyPercent !== null ? <div><dt>Compared with Nifty 50</dt><dd className={overall >= niftyPercent ? "up" : "down"}>{Math.abs(overall - niftyPercent).toFixed(1)}% {overall >= niftyPercent ? "ahead" : "behind"}</dd><dd className="note">You {signedPercent(overall, 1)}, index {signedPercent(niftyPercent, 1)}</dd></div> : null}
             <div><dt>Best point</dt><dd className={gainOf(best) >= 0 ? "up" : "down"}><span className="money">{signedInr(gainOf(best))}</span></dd><dd className="note">{friendlyDate(best.date)}</dd></div>
             <div><dt>Worst point</dt><dd className={gainOf(worst) >= 0 ? "up" : "down"}><span className="money">{signedInr(gainOf(worst))}</span></dd><dd className="note">{friendlyDate(worst.date)}</dd></div>

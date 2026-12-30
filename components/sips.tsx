@@ -11,6 +11,7 @@ import { addDays, addMonths } from "@/lib/dates";
 import { friendlyDate, inr, MONTHS } from "@/lib/format";
 import { dueDates } from "@/lib/sips";
 import type { Sip } from "@/lib/types";
+import { CardHead } from "@/components/card-head";
 
 /** Running SIPs, with this month and next as a calendar. */
 export function Sips({ sips, today }: { sips: Sip[]; today: string }) {
@@ -28,7 +29,7 @@ export function Sips({ sips, today }: { sips: Sip[]; today: string }) {
 
   return (
     <section className="card">
-      <div className="card-head"><div><h2>SIPs</h2><p>{next ? <>Next: <span className="money">{inr.format(next.amount)}</span> into {next.sip.short_name} on {friendlyDate(next.date)}.</> : "Instalments add themselves once their NAV is out."}</p></div></div>
+      <CardHead title="SIPs" note={<>{next ? <>Next: <span className="money">{inr.format(next.amount)}</span> into {next.sip.short_name} on {friendlyDate(next.date)}.</> : "Instalments add themselves once their NAV is out."}</>} />
       {!sips.length ? <p className="hint">No SIPs yet. Use Add investment, choose the fund, then Monthly SIP.</p> : (
         <div className="sip-layout">
           <ul className="lines">

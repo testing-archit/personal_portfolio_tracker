@@ -8,8 +8,9 @@ import { ActionForm } from "@/components/action-form";
 import { AddHolding } from "@/components/add-holding";
 import { Dialog } from "@/components/dialog";
 import { useAction } from "@/components/toast";
-import { friendlyDate, inr, inrExact, signedInr, signedPercent } from "@/lib/format";
+import { friendlyDate, inr, inrExact, signedInr, signedPercent, tone } from "@/lib/format";
 import type { Holding, Purchase } from "@/lib/types";
+import { CardHead } from "@/components/card-head";
 
 export function Purchases({ holding }: { holding: Holding }) {
   const router = useRouter();
@@ -26,13 +27,13 @@ export function Purchases({ holding }: { holding: Holding }) {
 
   return (
     <section className="card table-card">
-      <div className="card-head"><h2>Purchases ({holding.purchases.length})</h2><div className="tools">{holding.units ? <button className="quiet-button" onClick={() => setSelling(true)}>Record a sale</button> : null}<AddHolding holding={holding} /></div></div>
+      <CardHead title={<>Purchases ({holding.purchases.length})</>}><div className="tools">{holding.units ? <button className="quiet-button" onClick={() => setSelling(true)}>Record a sale</button> : null}<AddHolding holding={holding} /></div></CardHead>
       <table>
         <thead><tr><th>Date</th><th>Invested</th><th className="c-invested">Units</th><th className="c-invested">{isFund ? "NAV" : "Price"} paid</th><th className="c-move">Value now</th><th>Returns</th><th><span className="sr-only">Edit or remove</span></th></tr></thead>
         <tbody>
           {holding.purchases.map((purchase) => {
             const gain = purchase.value - purchase.amount;
-            const tone = gain >= 0 ? "up" : "down";
+            const colour = tone(gain);
             const when = purchase.date ? friendlyDate(purchase.date) : "No date";
             return (
               <tr key={purchase.id}>
@@ -41,7 +42,7 @@ export function Purchases({ holding }: { holding: Holding }) {
                 <td className="c-invested money">{purchase.units ? `${purchase.estimated ? "about " : ""}${purchase.units.toLocaleString("en-IN", { maximumFractionDigits: 3 })}` : "Unknown"}</td>
                 <td className="c-invested">{purchase.price ? inrExact.format(purchase.price) : "Unknown"}</td>
                 <td className="c-move money">{inr.format(purchase.value)}</td>
-                <td className={tone}><span className="money">{signedInr(gain)}</span><small className={tone}>{signedPercent((gain / purchase.amount) * 100)}</small></td>
+                <td className={colour}><span className="money">{signedInr(gain)}</span><small className={colour}>{signedPercent((gain / purchase.amount) * 100)}</small></td>
                 <td className="row-actions">
                   <button className="icon-button" aria-label={`Edit purchase, ${when}`} title="Edit" onClick={() => setEditing(purchase)}><Pencil size={15} /></button>
                   <button className="icon-button" aria-label={`Remove purchase, ${when}`} title="Remove" disabled={pending} onClick={() => remove(purchase)}><Trash2 size={15} /></button>
@@ -93,7 +94,7 @@ export function Sales({ holding }: { holding: Holding }) {
   if (!holding.sales.length) return null;
   return (
     <section className="card table-card">
-      <div className="card-head"><h2>Sales ({holding.sales.length})</h2></div>
+      <CardHead title={<>Sales ({holding.sales.length})</>} />
       <table>
         <thead><tr><th>Date</th><th className="c-invested">Units</th><th className="c-invested">Price</th><th>Received</th><th>Gain</th><th><span className="sr-only">Remove</span></th></tr></thead>
         <tbody>{holding.sales.map((sale) => {
@@ -106,7 +107,7 @@ export function Sales({ holding }: { holding: Holding }) {
               <td className="c-invested money">{sale.units.toLocaleString("en-IN", { maximumFractionDigits: 3 })}</td>
               <td className="c-invested">{inrExact.format(sale.price)}</td>
               <td className="money">{inr.format(received)}</td>
-              <td className={gain >= 0 ? "up" : "down"}><span className="money">{signedInr(gain)}</span></td>
+              <td className={tone(gain)}><span className="money">{signedInr(gain)}</span></td>
               <td className="row-actions"><button className="icon-button" aria-label={`Remove sale, ${friendlyDate(sale.sale_date)}`} title="Remove" disabled={pending} onClick={() => run(() => removeSale(sale.id))}><Trash2 size={15} /></button></td>
             </tr>
           );

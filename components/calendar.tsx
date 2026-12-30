@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { friendlyDate, MONTHS, signedInr, signedPercent } from "@/lib/format";
+import { friendlyDate, MONTHS, signedInr, signedPercent, tone } from "@/lib/format";
 import type { DailyMovement } from "@/lib/types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -23,7 +23,7 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
     <section className="card">
       <div className="card-head">
         <div><h2>Daily changes</h2><p>{up} days up and {down} down in all.</p></div>
-        <p className="readout" aria-live="polite"><span>{friendlyDate(shown.date)}</span><strong className={shown.change >= 0 ? "up" : "down"}>{signedPercent(shown.change)}</strong><span className="money">{signedInr(shown.amount)}</span></p>
+        <p className="readout" aria-live="polite"><span>{friendlyDate(shown.date)}</span><strong className={tone(shown.change)}>{signedPercent(shown.change)}</strong><span className="money">{signedInr(shown.amount)}</span></p>
       </div>
       <div className="months" onPointerLeave={() => setActive(null)}>
         {months.map((month) => {

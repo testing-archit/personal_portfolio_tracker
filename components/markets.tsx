@@ -1,6 +1,6 @@
 import { LiveQuotes } from "@/components/live-quotes";
 import { Rolling } from "@/components/rolling";
-import { shortDate, signedPercent } from "@/lib/format";
+import { shortDate, signedPercent, tone } from "@/lib/format";
 import { loadMarkets } from "@/lib/live";
 
 const level = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -20,7 +20,7 @@ export async function Markets() {
     <section className="markets" aria-label="Markets today">
       <div className="market-main">
         <h2>Nifty 50</h2>
-        <p><strong><Rolling text={level.format(last.price)} /></strong><span className={before >= 0 ? "up" : "down"}>{signedPercent(before)}</span></p>
+        <p><strong><Rolling text={level.format(last.price)} /></strong><span className={tone(before)}>{signedPercent(before)}</span></p>
         <small>{shortDate(last.date)}. {signedPercent(year, 1)} over the past year.</small>
       </div>
       <div className={year >= 0 ? "market-chart rising" : "market-chart falling"} role="img" aria-label={`Nifty 50 over the past year, ${signedPercent(year, 1)}`}>

@@ -5,6 +5,7 @@ import { LineChart, Ranges } from "@/components/line-chart";
 import { addMonths } from "@/lib/dates";
 import { friendlyDate, inr, inrExact } from "@/lib/format";
 import type { PricePoint, Purchase } from "@/lib/types";
+import { CardHead } from "@/components/card-head";
 
 const RANGES = { "1M": 1, "6M": 6, "1Y": 12, "3Y": 36, "5Y": 60, All: 0 };
 type Range = keyof typeof RANGES;
@@ -24,7 +25,7 @@ export function PriceChart({ points, purchases, title }: { points: PricePoint[];
   const options = (Object.keys(RANGES) as Range[]).filter((item, i, all) => !i || item === "All" || points[0].date < addMonths(latest, -RANGES[all[i - 1]]));
   return (
     <section className="card">
-      <div className="card-head"><h2>{title}</h2><Ranges options={options} value={range} onChange={setRange} /></div>
+      <CardHead title={<>{title}</>}><Ranges options={options} value={range} onChange={setRange} /></CardHead>
       <LineChart
         key={range}
         label={`${title} by date`}

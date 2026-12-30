@@ -54,6 +54,9 @@ export function TabNav({ away }: { away?: Place }) {
 }
 
 export function TabPanel({ id, children }: { id: Tab; children: React.ReactNode }) {
-  const active = useTab();
-  return <div className="panel-stack" hidden={active !== id}>{children}</div>;
+  const open = useTab() === id;
+  // Built the first time it's opened and kept after that, so the app starts with only what's on screen.
+  const [seen, setSeen] = useState(open);
+  if (open && !seen) setSeen(true);
+  return <div className="panel-stack" hidden={!open}>{seen || open ? children : null}</div>;
 }

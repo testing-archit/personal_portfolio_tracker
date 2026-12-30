@@ -7,7 +7,7 @@ import { ChevronDown, ChevronRight, ChevronUp, Search } from "lucide-react";
 import { Badge } from "@/components/badge";
 import { Sparkline } from "@/components/sparkline";
 import { daysBetween } from "@/lib/dates";
-import { inr, inrExact, shortDate, signedInr, signedPercent } from "@/lib/format";
+import { inr, inrExact, shortDate, signedInr, signedPercent, tone } from "@/lib/format";
 import type { Holding } from "@/lib/types";
 
 type Filter = "all" | "mutual_fund" | "etf";
@@ -54,7 +54,7 @@ export function Holdings({ holdings, quiet }: { holdings: Holding[]; quiet?: boo
         <thead><tr>{heading("name")}<th className="c-trend">Trend</th>{heading("average")}{heading("price")}{quiet ? null : heading("move")}{heading("invested")}{heading("value")}{heading("return")}<th><span className="sr-only">Open</span></th></tr></thead>
         <tbody>
           {visible.map((holding, i) => {
-            const tone = holding.gain >= 0 ? "up" : "down";
+            const colour = tone(holding.gain);
             const move = holding.lastMove;
             return (
               <tr key={holding.id} className="row" style={{ "--i": i } as React.CSSProperties} onClick={() => router.push(`/holding/${holding.id}`)}>
@@ -62,10 +62,10 @@ export function Holdings({ holdings, quiet }: { holdings: Holding[]; quiet?: boo
                 <td className="c-trend"><Sparkline trend={holding.trend} base={holding.averagePrice} /></td>
                 <td className="c-price">{holding.averagePrice ? inrExact.format(holding.averagePrice) : "Unknown"}</td>
                 <td className="c-price">{holding.price ? inrExact.format(holding.price) : "Unknown"}<small>{holding.priceDate ? shortDate(holding.priceDate) : ""}</small></td>
-                {quiet ? null : <td className="c-move">{move ? <><span className={move.amount >= 0 ? "up" : "down"}>{signedPercent(move.percent)}</span><small>{daysBetween(move.since, move.date) > 5 ? `since ${shortDate(move.since)}` : <span className="money">{signedInr(move.amount)}</span>}</small></> : "None yet"}</td>}
+                {quiet ? null : <td className="c-move">{move ? <><span className={tone(move.amount)}>{signedPercent(move.percent)}</span><small>{daysBetween(move.since, move.date) > 5 ? `since ${shortDate(move.since)}` : <span className="money">{signedInr(move.amount)}</span>}</small></> : "None yet"}</td>}
                 <td className="c-invested money">{inr.format(holding.invested_amount)}</td>
-                <td><strong className="money">{inr.format(holding.currentValue)}</strong><small className={`m-return ${tone}`}>{signedPercent(holding.gainPercent)}</small></td>
-                <td className={`c-return ${tone}`}><span className="money">{signedInr(holding.gain)}</span><small className={tone}>{signedPercent(holding.gainPercent)}</small></td>
+                <td><strong className="money">{inr.format(holding.currentValue)}</strong><small className={`m-return ${colour}`}>{signedPercent(holding.gainPercent)}</small></td>
+                <td className={`c-return ${colour}`}><span className="money">{signedInr(holding.gain)}</span><small className={colour}>{signedPercent(holding.gainPercent)}</small></td>
                 <td><ChevronRight size={16} aria-hidden="true" /></td>
               </tr>
             );

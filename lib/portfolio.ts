@@ -1,6 +1,7 @@
 import { addDays, addMonths, daysBetween, indiaDate } from "@/lib/dates";
 import { etfInstrument, fundInstrument, type Prices } from "@/lib/market";
 import type { DailyMovement, Etf, Flow, Fund, Holding, Kind, PortfolioPoint, PricePoint, Purchase, Sale, Sold } from "@/lib/types";
+import { paidFor, worth } from "@/lib/totals";
 
 /** The last price on or before a date. `points` run oldest first. */
 export function priceOn(points: PricePoint[], date: string): number | null {
@@ -158,8 +159,8 @@ export function getSeries(holdings: Holding[], prices: Prices, start: string): P
     return { date, value, invested, net };
   }).filter((point) => point.invested > 0);
   if (series.length > 1) return series;
-  const invested = holdings.reduce((sum, holding) => sum + holding.invested_amount, 0);
-  const value = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
+  const invested = paidFor(holdings);
+  const value = worth(holdings);
   const today = indiaDate();
   return [{ date: start < today ? start : addDays(today, -1), value: invested, invested, net: invested }, { date: today, value, invested, net: invested }];
 }

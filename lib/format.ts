@@ -12,6 +12,9 @@ export const inrExact = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
+/** The colour class for a gain or a loss. */
+export const tone = (value: number) => (value >= 0 ? "up" : "down");
+
 export function signedInr(value: number) {
   return `${value >= 0 ? "+" : "−"}${inr.format(Math.abs(value))}`;
 }

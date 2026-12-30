@@ -2,13 +2,14 @@ import { QuickLink } from "@/components/quick-link";
 import type { CSSProperties } from "react";
 import { shortDate, signedInr, signedPercent } from "@/lib/format";
 import type { Holding } from "@/lib/types";
+import { worth } from "@/lib/totals";
 
 type Tile = { holding: Holding; x: number; y: number; w: number; h: number };
 
 /** Splits the area in two, again and again, so every tile's size matches its value. */
 function layout(holdings: Holding[], x: number, y: number, w: number, h: number): Tile[] {
   if (holdings.length === 1) return [{ holding: holdings[0], x, y, w, h }];
-  const total = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
+  const total = worth(holdings);
   let cut = 1;
   let first = holdings[0].currentValue;
   while (cut < holdings.length - 1 && Math.abs(first + holdings[cut].currentValue - total / 2) < Math.abs(first - total / 2)) first += holdings[cut++].currentValue;

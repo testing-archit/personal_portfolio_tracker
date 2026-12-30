@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { LineChart, Ranges } from "@/components/line-chart";
 import { ago, level, useTicks } from "@/components/live-board";
-import { signedPercent } from "@/lib/format";
+import { signedPercent, tone } from "@/lib/format";
 import type { Tick } from "@/lib/live";
 import type { TickerHistory } from "@/lib/ticker-history";
 import { ABOUT } from "@/lib/tickers";
@@ -54,14 +54,14 @@ export function TickerDetail({ name, prefix, initial, id, history }: { name: str
     <>
       <section className="card">
         <div className="card-head"><h1>{name}</h1>{options.length > 1 ? <Ranges options={options} value={range} onChange={setRange} /> : null}</div>
-        {price ? <p className="quote-now"><span key={price} className={tick?.went}>{money(price)}</span>{tick ? <small className={tick.change >= 0 ? "up" : "down"}>{signedPercent(tick.change)}</small> : null}</p> : <p className="hint">Waiting for the first price.</p>}
+        {price ? <p className="quote-now"><span key={price} className={tick?.went}>{money(price)}</span>{tick ? <small className={tone(tick.change)}>{signedPercent(tick.change)}</small> : null}</p> : <p className="hint">Waiting for the first price.</p>}
         {tick ? <p className="quote-when" suppressHydrationWarning>{now && now - tick.time < 900_000 ? <i className="live-dot" /> : null}Last traded {ago(tick.time, now ?? tick.time + 3_600_001)}</p> : null}
         {line.length ? <LineChart key={range} label={`${name} by date`} dates={dates} values={line.map((point) => point[1])} written={WRITTEN[range] ?? DATED} describe={(i) => `${(WRITTEN[range] ?? DATED).tip(dates[i])}, ${money(line[i][1])}`} tip={(i) => <strong>{money(line[i][1])}</strong>} />
           : id === "GIFT" ? <p className="hint">The chart starts once Poonji has recorded about 15 minutes of trading. Until then, <Link href="/live/nifty-50">see the Nifty 50</Link>, which it follows.</p> : <p className="hint">The chart couldn&apos;t load. Reload the page to try again.</p>}
         {line.length && id === "GIFT" ? <p className="hint">NSE publishes only the latest price, so Poonji records it every minute. This chart started on 31 Dec 2026 and grows from there.</p> : null}
       </section>
       <section className="card"><h2>What it is</h2><p className="objective">{ABOUT[name]}</p></section>
-      {moves.length > 1 ? <section className="card detail"><h2>How it has moved</h2><dl>{moves.map(([label, move]) => <div key={label}><dt>{label}</dt><dd className={move >= 0 ? "up" : "down"}>{signedPercent(move)}</dd></div>)}</dl></section> : null}
+      {moves.length > 1 ? <section className="card detail"><h2>How it has moved</h2><dl>{moves.map(([label, move]) => <div key={label}><dt>{label}</dt><dd className={tone(move)}>{signedPercent(move)}</dd></div>)}</dl></section> : null}
       {price && (history.day || history.year) ? <section className="card"><h2>Highs and lows</h2>{history.day ? <Span label="Today" range={history.day} price={price} prefix={prefix} /> : null}{history.year ? <Span label="Past year" range={history.year} price={price} prefix={prefix} /> : null}{history.before ? <p className="hint">Previous close {money(history.before)}</p> : null}</section> : null}
     </>
   );

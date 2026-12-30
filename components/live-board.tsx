@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { QuickLink } from "@/components/quick-link";
-import { signedPercent } from "@/lib/format";
+import { signedPercent, tone } from "@/lib/format";
 import type { Tick } from "@/lib/live";
 import { tickerSlug } from "@/lib/tickers";
 
@@ -74,7 +74,7 @@ export function LiveBoard({ initial }: { initial: Tick[] }) {
           <h2 className="board-name">{group}</h2>
           <ul className="board">
             {[...ticks.values()].filter((tick) => tick.group === group).map((tick) => (
-              <li key={tick.id} className={tick.change >= 0 ? "up" : "down"}>
+              <li key={tick.id} className={tone(tick.change)}>
                 <p className="tick-name"><QuickLink href={`/live/${tickerSlug(tick.name)}`}>{tick.name}</QuickLink><span>{signedPercent(tick.change)}</span></p>
                 <p className="tick-price"><span key={tick.price} className={tick.went}>{tick.prefix}{level.format(tick.price)}</span></p>
                 <Line points={tick.line} />

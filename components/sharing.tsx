@@ -9,6 +9,7 @@ import { useAction } from "@/components/toast";
 import { friendlyDate } from "@/lib/format";
 import { indiaDate } from "@/lib/dates";
 import type { Share } from "@/lib/types";
+import { CardHead } from "@/components/card-head";
 
 function Address({ address, family }: { address: string; family: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -32,7 +33,7 @@ export function Sharing({ shares, me }: { shares: Share[]; me: string }) {
   const describe = (share: Share) => share.kind === "family" ? (share.viewer_id ? "Can see your funds and shares" : `Invitation, open until ${friendlyDate(indiaDate(new Date(share.expires_at)))}`) : `View-only link until ${friendlyDate(indiaDate(new Date(share.expires_at)))}`;
   return (
     <section className="card">
-      <div className="card-head"><div><h2>Who can see yours</h2><p>Only funds, ETFs and shares are shared. Your other assets, records and goals stay private.</p></div></div>
+      <CardHead title="Who can see yours" note="Only funds, ETFs and shares are shared. Your other assets, records and goals stay private." />
       {mine.length ? <ul className="lines">{mine.map((share) => <li key={share.id}><span className="grow"><strong>{share.kind === "family" ? share.viewer_name ?? "Family invitation" : "Anyone with the link"}</strong><small>{describe(share)}</small></span><button className="quiet-button" disabled={pending} onClick={() => run(() => endShare(share.id))}>Stop</button></li>)}</ul> : <p className="hint">Nobody but you.</p>}
       <div className="form-actions left"><button className="button" onClick={() => setMaking("family")}><UserPlus size={16} />Invite family</button><button className="quiet-button alert-button" onClick={() => setMaking("link")}><Link2 size={16} />View-only link</button></div>
       {making ? (

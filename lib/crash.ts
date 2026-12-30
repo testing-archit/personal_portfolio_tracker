@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Prices } from "@/lib/market";
 import { priceOn } from "@/lib/portfolio";
 import type { Holding, PricePoint } from "@/lib/types";
+import { worth } from "@/lib/totals";
 
 // Stand-ins with a price history through 2020, kept up to date by deploy/prices.py.
 const STANDINS: Record<string, string> = { "Large Cap": "mf:147666", "Mid Cap": "mf:147622", "Small Cap": "mf:147623", "Flexi Cap": "mf:147625", Index: "mf:120716", Shares: "mf:147625", "Gold ETF": "etf:GOLDBEES", Debt: "mf:118987", Hybrid: "mf:147625" };
@@ -12,7 +13,7 @@ export type Crash = { percent: number; parts: { name: string; percent: number; s
 
 /** Today's mix taken through the 2020 crash, with an index standing in for each category. */
 export async function crashTest(supabase: SupabaseClient, holdings: Holding[]): Promise<Crash | null> {
-  const total = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
+  const total = worth(holdings);
   const weights = new Map<string, number>();
   for (const holding of holdings) weights.set(holding.category, (weights.get(holding.category) ?? 0) + holding.currentValue / total);
   const wanted = [...new Set([...weights.keys()].map((category) => STANDINS[category] ?? STANDINS["Flexi Cap"]))];

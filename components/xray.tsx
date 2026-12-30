@@ -4,12 +4,14 @@ import { Term } from "@/components/term";
 import { crashTest } from "@/lib/crash";
 import { daysBetween } from "@/lib/dates";
 import { loadFacts } from "@/lib/details";
-import { friendlyDate, inr, shortDate } from "@/lib/format";
+import { friendlyDate, inr, shortDate, tone } from "@/lib/format";
 import { healthCheck, loadInside, lookThrough, overlaps } from "@/lib/inside";
 import { loadInflation } from "@/lib/rates";
 import { createClient } from "@/lib/supabase/server";
 import { sameMoney } from "@/lib/insights";
 import type { Holding } from "@/lib/types";
+import { worth } from "@/lib/totals";
+import { CardHead } from "@/components/card-head";
 
 // Fixed order, so a sector keeps its colour. None is green or red.
 const SECTOR_COLORS = ["#4c8dff", "#ec6fb0", "#25b5d3", "#f0b429", "#9a82f7", "#f08a4b", "#7c9cf0", "#b9a48c"];
@@ -18,7 +20,7 @@ const SECTOR_COLORS = ["#4c8dff", "#ec6fb0", "#25b5d3", "#f0b429", "#9a82f7", "#
 export async function Xray({ holdings, all, today }: { holdings: Holding[]; all: Holding[]; today: string }) {
   const supabase = await createClient();
   const [inside, facts, crash, inflation] = await Promise.all([loadInside(supabase, holdings), loadFacts(supabase, holdings.map((holding) => holding.instrument)), crashTest(supabase, holdings), loadInflation(supabase)]);
-  const total = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
+  const total = worth(holdings);
   const look = lookThrough(holdings, inside);
   const pairs = overlaps(holdings, inside);
   const checks = healthCheck(holdings, facts, pairs, look);
@@ -34,12 +36,12 @@ export async function Xray({ holdings, all, today }: { holdings: Holding[]; all:
   return (
     <>
       <section className="card">
-        <div className="card-head"><div><h2>Health check</h2><p>{checks.filter((check) => check.good).length} of {checks.length} look fine. These are rules of thumb, not advice.</p></div></div>
+        <CardHead title="Health check" note={<>{checks.filter((check) => check.good).length} of {checks.length} look fine. These are rules of thumb, not advice.</>} />
         <ul className="checks">{checks.map((check) => <li key={check.title} className={check.good ? "" : "warn"}>{check.good ? <Check size={16} /> : <TriangleAlert size={16} />}<div><strong>{check.title}</strong><p>{check.text}</p></div></li>)}</ul>
       </section>
       {look.companies.length ? (
         <section className="card">
-          <div className="card-head"><div><h2><Term word="lookthrough">What you really own</Term></h2><p>{look.covered > 99 ? "Every fund opened up" : `${look.covered.toFixed(0)}% of your money opened up`}{when ? `, from holdings published for ${friendlyDate(when)}` : ""}.</p></div></div>
+          <CardHead title={<><Term word="lookthrough">What you really own</Term></>} note={<>{look.covered > 99 ? "Every fund opened up" : `${look.covered.toFixed(0)}% of your money opened up`}{when ? `, from holdings published for ${friendlyDate(when)}` : ""}.</>} />
           <div className="look">
             <ul className="company-bars">{look.companies.slice(0, 10).map((company, i) => <li key={company.name} style={{ "--i": i } as React.CSSProperties}><p><span>{company.name}</span><b>{company.percent.toFixed(1)}%</b></p><div className="bar-line"><i style={{ width: `${(company.percent / most) * 100}%` }} /></div><small><span className="money">{inr.format(company.amount)}</span> through {company.funds.length === 1 ? company.funds[0] : `${company.funds.length} holdings`}</small></li>)}</ul>
             <div className="sectors"><h3>Sectors</h3><div className="stack">{sectors.map((sector, i) => <i key={sector.name} style={{ flexGrow: sector.percent, background: SECTOR_COLORS[i] }} />)}{rest > 0.5 ? <i style={{ flexGrow: rest, background: SECTOR_COLORS[7] }} /> : null}</div>
@@ -49,7 +51,7 @@ export async function Xray({ holdings, all, today }: { holdings: Holding[]; all:
       ) : null}
       {pairs.length ? (
         <section className="card">
-          <div className="card-head"><div><h2><Term word="overlap">Fund overlap</Term></h2><p>How much of each pair is the same shares.</p></div></div>
+          <CardHead title={<><Term word="overlap">Fund overlap</Term></>} note="How much of each pair is the same shares." />
           <ul className="pairs">{pairs.slice(0, 8).map((pair) => (
             <li key={pair.a + pair.b}><details><summary><span className="venn" aria-hidden="true"><i /><i style={{ marginLeft: `${-6 - pair.percent * 0.2}px` }} /></span><span className="grow">{pair.a} and {pair.b}</span><strong>{pair.percent.toFixed(0)}%</strong></summary>
               {pair.common.length ? <table><thead><tr><th>Company</th><th>{pair.a}</th><th>{pair.b}</th></tr></thead><tbody>{pair.common.slice(0, 8).map((share) => <tr key={share.name}><td>{share.name}</td><td>{share.a.toFixed(1)}%</td><td>{share.b.toFixed(1)}%</td></tr>)}</tbody></table> : <p className="hint">They have no company in common.</p>}</details></li>
@@ -59,7 +61,7 @@ export async function Xray({ holdings, all, today }: { holdings: Holding[]; all:
       <div className="grid even">
         {fees.length ? (
           <section className="card">
-            <div className="card-head"><div><h2><Term word="expense">What the funds charge you</Term></h2><p>Already taken out of the NAV, so it never shows up as a bill.</p></div></div>
+            <CardHead title={<><Term word="expense">What the funds charge you</Term></>} note="Already taken out of the NAV, so it never shows up as a bill." />
             <p className="big money">{inr.format(yearly)}<small> a year</small></p>
             <ul className="lines tight">{fees.map((item) => <li key={item.holding.id}><span className="grow">{item.holding.short_name}</span><span className="muted">{item.fee}%</span><strong className="money">{inr.format(item.yearly)}</strong></li>)}</ul>
             <p className="hint">Over 10 years at 12% growth, fees at this level would cost about <span className="money">{inr.format(decade)}</span> on today&apos;s money.</p>
@@ -67,10 +69,10 @@ export async function Xray({ holdings, all, today }: { holdings: Holding[]; all:
         ) : null}
         {crash ? (
           <section className="card">
-            <div className="card-head"><div><h2>If March 2020 happened again</h2><p>Your mix, taken through the crash from {shortDate("2020-01-14")} to {shortDate("2020-03-23")} 2020.</p></div></div>
+            <CardHead title="If March 2020 happened again" note={<>Your mix, taken through the crash from {shortDate("2020-01-14")} to {shortDate("2020-03-23")} 2020.</>} />
             <p className="big down"><span className="money">−{inr.format((total * -crash.percent) / 100)}</span><small> {crash.percent.toFixed(0)}%</small></p>
             <svg className="crash-line" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true">{(() => { const values = crash.line.map((point) => point.value); const [low, high] = [Math.min(...values), Math.max(...values)]; const y = (value: number) => 6 + (1 - (value - low) / (high - low)) * 78; return <><path d={`M0 ${y(1)}H400`} className="zero" vectorEffect="non-scaling-stroke" /><path d={values.map((value, i) => `${i ? "L" : "M"}${((i / (values.length - 1)) * 400).toFixed(1)} ${y(value).toFixed(1)}`).join("")} className="edge" vectorEffect="non-scaling-stroke" /></>; })()}</svg>
-            <ul className="lines tight">{crash.parts.map((part) => <li key={part.name}><span className="grow">{part.name}</span><span className={part.percent >= 0 ? "up" : "down"}>{part.percent >= 0 ? "+" : "−"}{Math.abs(part.percent).toFixed(0)}%</span></li>)}</ul>
+            <ul className="lines tight">{crash.parts.map((part) => <li key={part.name}><span className="grow">{part.name}</span><span className={tone(part.percent)}>{part.percent >= 0 ? "+" : "−"}{Math.abs(part.percent).toFixed(0)}%</span></li>)}</ul>
             <p className="hint">{crash.recovered ? `The same mix was back where it started by ${friendlyDate(crash.recovered)}, ${Math.round(daysBetween("2020-03-23", crash.recovered) / 30.44)} months after the bottom.` : "The same mix hadn't recovered by the end of 2021."} An index stands in for each type of fund.</p>
           </section>
         ) : null}

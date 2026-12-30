@@ -33,6 +33,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Shows a message without running an action. */
+export const useToast = () => useContext(ToastContext);
+
 /** Runs an action, says how it went, and reports whether it worked. */
 export function useAction() {
   const show = useContext(ToastContext);

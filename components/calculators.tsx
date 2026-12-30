@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { compactInr, inr } from "@/lib/format";
 import { monthlyNeeded, monthsTo, project, retirementPot, withdraw } from "@/lib/plan";
+import { CardHead } from "@/components/card-head";
 
 const LEVELS = [100_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 10_000_000, 20_000_000, 50_000_000, 100_000_000];
 
@@ -110,7 +111,7 @@ export function Calculators(props: { current: number; monthly: number; today: st
   const [tool, setTool] = useState<(typeof TOOLS)[number]>("What if");
   return (
     <section className="card">
-      <div className="card-head"><div><h2>Look ahead</h2><p>Steady growth is assumed. Real returns go up and down.</p></div></div>
+      <CardHead title="Look ahead" note="Steady growth is assumed. Real returns go up and down." />
       <div className="segmented" role="group" aria-label="Calculator">{TOOLS.map((name) => <button key={name} type="button" aria-pressed={tool === name} onClick={() => setTool(name)}>{name}</button>)}</div>
       {tool === "What if" ? <WhatIf {...props} /> : tool === "Retirement" ? <Retirement {...props} /> : <Withdrawal {...props} />}
     </section>

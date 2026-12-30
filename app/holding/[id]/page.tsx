@@ -12,7 +12,7 @@ import { PriceAlerts, type PriceAlert } from "@/components/price-alerts";
 import { Term } from "@/components/term";
 import { Unavailable } from "@/components/unavailable";
 import { addMonths, daysBetween, indiaDate } from "@/lib/dates";
-import { friendlyDate, inr, inrExact, shortDate, signedInr, signedPercent } from "@/lib/format";
+import { friendlyDate, inr, inrExact, shortDate, signedInr, signedPercent, tone } from "@/lib/format";
 import { rollingReturns, worstFall } from "@/lib/history";
 import { loadPortfolio } from "@/lib/load";
 import { loadDetails } from "@/lib/details";
@@ -20,6 +20,7 @@ import { loadPrices, NIFTY } from "@/lib/market";
 import { periodReturn } from "@/lib/portfolio";
 import { longTermFrom } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
+import { CardHead } from "@/components/card-head";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
   const isFund = holding.instrumentType === "mutual_fund";
   const noun = isFund ? "Fund" : holding.category === "Shares" ? "Share" : "ETF";
   const unit = isFund ? "NAV" : "price";
-  const tone = holding.gain >= 0 ? "up" : "down";
+  const colour = tone(holding.gain);
   const move = holding.lastMove;
   const since = holding.trend.map((point) => point.price);
   const today = indiaDate();
@@ -81,17 +82,17 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
         <dl className="card summary">
           <div><dt>Current value</dt><dd><Rolling text={inr.format(holding.currentValue)} /></dd></div>
           <div><dt>Invested</dt><dd className="money">{inr.format(holding.invested_amount)}</dd></div>
-          <div><dt>Returns</dt><dd className={tone}><span className="money">{signedInr(holding.gain)}</span> <small>{signedPercent(holding.gainPercent)}</small></dd></div>
-          {move ? <div><dt>Day change, {shortDate(move.date)}</dt><dd className={move.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(move.amount)}</span> <small>{signedPercent(move.percent)}</small></dd></div> : null}
+          <div><dt>Returns</dt><dd className={colour}><span className="money">{signedInr(holding.gain)}</span> <small>{signedPercent(holding.gainPercent)}</small></dd></div>
+          {move ? <div><dt>Day change, {shortDate(move.date)}</dt><dd className={tone(move.amount)}><span className="money">{signedInr(move.amount)}</span> <small>{signedPercent(move.percent)}</small></dd></div> : null}
         </dl>
         <div className="grid">
           {points.length > 1 ? <PriceChart points={points} purchases={holding.purchases} title={isFund ? "NAV" : "Price"} /> : <section className="card"><p className="hint">No price history yet. It usually appears by tomorrow morning.</p></section>}
           <section className="card">
-            <div className="card-head"><h2>{noun} returns</h2></div>
+            <CardHead title={<>{noun} returns</>} />
             <table className="returns"><thead><tr><th>Period</th><th>{noun}</th><th>Nifty 50</th>{benchmark.length ? <th><Term word="benchmark">{details.facts!.benchmark}</Term></th> : null}</tr></thead><tbody>
               {PERIODS.map(([length, label]) => {
                 const values = [periodReturn(points, length), periodReturn(nifty, length), ...(benchmark.length ? [periodReturn(benchmark, length)] : [])];
-                return <tr key={label}><td>{label}</td>{values.map((value, i) => <td key={i} className={value === null ? "" : value >= 0 ? "up" : "down"}>{value === null ? "Too new" : signedPercent(value, 1)}</td>)}</tr>;
+                return <tr key={label}><td>{label}</td>{values.map((value, i) => <td key={i} className={value === null ? "" : tone(value)}>{value === null ? "Too new" : signedPercent(value, 1)}</td>)}</tr>;
               })}
             </tbody></table>
             {yearRange ? <div className="year-range"><p>Past year</p><div><i style={{ left: `${yearRange.at}%` }} /></div><p><span>Low {inrExact.format(yearRange.low)}</span><span>High {inrExact.format(yearRange.high)}</span></p></div> : null}
@@ -102,7 +103,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
           <CategoryCard category={holding.category} facts={details.facts} peers={details.peers} />
         </div>
         <FundHistory rolling={[1, 3, 5].map((years) => ({ years, returns: rollingReturns(points, years) }))} fall={worstFall(points)} ranks={ranks ?? []} />
-        {events?.length ? <section className="card"><div className="card-head"><h2>What changed in this fund</h2></div><ul className="lines">{events.map((event) => <li key={event.date + event.field}><span className="grow"><strong>{EVENTS[event.field] ?? "Changed"}</strong><small>{event.before} to {event.after}</small></span><span className="muted">{friendlyDate(event.date)}</span></li>)}</ul></section> : null}
+        {events?.length ? <section className="card"><CardHead title="What changed in this fund" /><ul className="lines">{events.map((event) => <li key={event.date + event.field}><span className="grow"><strong>{EVENTS[event.field] ?? "Changed"}</strong><small>{event.before} to {event.after}</small></span><span className="muted">{friendlyDate(event.date)}</span></li>)}</ul></section> : null}
         <Purchases holding={holding} />
         <Sales holding={holding} />
         <section className="card detail"><dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><RemoveHolding holding={holding} /></section>

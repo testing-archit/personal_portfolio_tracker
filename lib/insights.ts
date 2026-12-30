@@ -3,6 +3,7 @@ import { compactInr } from "@/lib/format";
 import type { Prices } from "@/lib/market";
 import { priceOn } from "@/lib/portfolio";
 import type { DailyMovement, Holding, PortfolioPoint } from "@/lib/types";
+import { worth } from "@/lib/totals";
 
 /**
  * What to hold against a deposit: only purchases with a date, on both sides. Without a date there's no
@@ -10,7 +11,7 @@ import type { DailyMovement, Holding, PortfolioPoint } from "@/lib/types";
  */
 export function sameMoney(holdings: Holding[]): { flows: Holding["flows"]; current: number; left: string[] } {
   const whole = holdings.filter((holding) => holding.purchases.every((purchase) => purchase.date) && (holding.sold ?? []).every((item) => item.boughtOn));
-  return { flows: whole.flatMap((holding) => holding.flows), current: whole.reduce((sum, holding) => sum + holding.currentValue, 0), left: holdings.filter((holding) => holding.purchases.length && !whole.includes(holding)).map((holding) => holding.short_name) };
+  return { flows: whole.flatMap((holding) => holding.flows), current: worth(whole), left: holdings.filter((holding) => holding.purchases.length && !whole.includes(holding)).map((holding) => holding.short_name) };
 }
 
 export type Period = { from: string; to: string; amount: number; percent: number; days: number; up: number };

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FundFacts } from "@/lib/details";
 import type { Holding } from "@/lib/types";
+import { worth } from "@/lib/totals";
 
 export type Inside = { date: string | null; shares: { name: string; sector: string; kind: string; percent: number }[] };
 
@@ -35,7 +36,7 @@ export type Slice = { name: string; amount: number; percent: number; funds: stri
 
 /** What the money is really in, once every fund is opened up. `covered` is the share of the portfolio that could be. */
 export function lookThrough(holdings: Holding[], inside: Map<string, Inside>): { companies: Slice[]; sectors: Slice[]; covered: number } {
-  const total = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
+  const total = worth(holdings);
   const companies = new Map<string, Slice>();
   const sectors = new Map<string, Slice>();
   let covered = 0;
@@ -76,7 +77,7 @@ export type Check = { title: string; good: boolean; text: string };
 
 /** Plain checks with the reason for each, instead of a score nobody can question. */
 export function healthCheck(holdings: Holding[], facts: Map<string, FundFacts>, pairs: Overlap[], look: ReturnType<typeof lookThrough>): Check[] {
-  const total = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
+  const total = worth(holdings);
   const largest = holdings.reduce((a, b) => (b.currentValue > a.currentValue ? b : a));
   const part = (largest.currentValue / total) * 100;
   const fees = holdings.flatMap((holding) => { const fee = facts.get(holding.instrument)?.fee; return fee ? [{ holding, fee }] : []; });
