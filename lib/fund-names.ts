@@ -1,4 +1,4 @@
-export const CATEGORIES = ["Large Cap", "Mid Cap", "Small Cap", "Flexi Cap", "Index", "Gold ETF", "Debt", "Hybrid", "Other"];
+export const CATEGORIES = ["Large Cap", "Mid Cap", "Small Cap", "Flexi Cap", "Index", "Gold ETF", "Debt", "Hybrid", "Shares", "Other"];
 
 export function shortName(name: string) {
   const short = name.replace(/\(.*?\)/g, "").split(/\s*-\s*|\s+(?=direct|regular|growth)/i)[0].replace(/\s+fund\s*$/i, "").trim().slice(0, 80);

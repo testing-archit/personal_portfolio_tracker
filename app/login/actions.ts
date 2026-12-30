@@ -8,6 +8,8 @@ export async function login(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) redirect(`/login?error=${encodeURIComponent("That email or password is incorrect.")}`);
-  redirect("/");
+  const wanted = String(formData.get("next") ?? "");
+  const next = /^\/join\/[\w-]{20,60}$/.test(wanted) ? wanted : "/";
+  if (error) redirect(`/login?${new URLSearchParams({ error: "That email or password is incorrect.", ...(next === "/" ? {} : { next }) })}`);
+  redirect(next);
 }

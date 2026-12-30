@@ -8,7 +8,7 @@ export type Prices = ReadonlyMap<string, PricePoint[]>;
 export const fundInstrument = (fund: Pick<Fund, "scheme_code">) => `mf:${fund.scheme_code}`;
 export const etfInstrument = (etf: Pick<Etf, "symbol">) => `etf:${etf.symbol}`;
 
-const INDEXES: Record<string, string> = { [NIFTY]: "^NSEI", "index:SENSEX": "^BSESN", "index:BANKNIFTY": "^NSEBANK", "index:INDIAVIX": "^INDIAVIX", "fx:USDINR": "INR=X" };
+const INDEXES: Record<string, string> = { [NIFTY]: "^NSEI", "fx:USDINR": "INR=X", "index:GOLD": "GC=F" };
 const yahooTicker = (instrument: string) => INDEXES[instrument] ?? `${instrument.slice(4)}.NS`;
 
 async function get(url: string, timeoutMs: number) {
@@ -17,8 +17,10 @@ async function get(url: string, timeoutMs: number) {
   return response;
 }
 
+export const getJson = async (url: string) => (await get(url, 8000)).json() as Promise<unknown>;
+
 /** Outside sources failing must never take the page down; it shows the last known price. */
-async function orElse<T>(what: string, fallback: T, work: () => Promise<T>): Promise<T> {
+export async function orElse<T>(what: string, fallback: T, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -59,12 +61,14 @@ async function fromYahoo(instrument: string, range: "5d" | "1y" | "5y"): Promise
 type Memory<T> = { at: number; value: T | undefined; pending: Promise<T | undefined> | null };
 const memory = new Map<string, Memory<unknown>>();
 
-function remember<T>(key: string, freshFor: number, work: () => Promise<T>): { now: T | undefined; next: Promise<T | undefined> } {
+export function remember<T>(key: string, freshFor: number, work: () => Promise<T>): { now: T | undefined; next: Promise<T | undefined> } {
   const entry = (memory.get(key) ?? { at: 0, value: undefined, pending: null }) as Memory<T>;
   memory.set(key, entry);
   if (Date.now() - entry.at > freshFor && !entry.pending) {
-    entry.pending = orElse<T | undefined>(key, entry.value, work).then((value) => {
-      Object.assign(entry, { at: Date.now(), value, pending: null });
+    let worked = true;
+    entry.pending = orElse<T | undefined>(key, entry.value, () => work().catch((error) => { worked = false; throw error; })).then((value) => {
+      // A failure is tried again after 15 seconds at most, however long a good answer keeps.
+      Object.assign(entry, { at: worked ? Date.now() : Date.now() - Math.max(0, freshFor - 15_000), value, pending: null });
       return value;
     });
   }
@@ -128,26 +132,24 @@ export async function loadPrices(supabase: SupabaseClient, instruments: string[]
   return new Map(entries.map(([instrument, points]) => [instrument, since ? points.filter((point) => point.date >= since) : points]));
 }
 
-export type Quote = { name: string; price: number; change: number; prefix?: string; time?: string };
-
-/** GIFT Nifty trades in GIFT City until late at night. NSE publishes it with its market status. */
-async function fromNse(): Promise<Quote> {
-  const { giftnifty } = (await (await get("https://www.nseindia.com/api/marketStatus", 8000)).json()) as { giftnifty?: { LASTPRICE: number; PERCHANGE: number; TIMESTMP: string } };
-  if (!giftnifty || !(Number(giftnifty.LASTPRICE) > 0)) throw new Error("no GIFT Nifty in NSE's reply");
-  return { name: "GIFT Nifty", price: Number(giftnifty.LASTPRICE), change: Number(giftnifty.PERCHANGE), time: giftnifty.TIMESTMP.split(" ")[1] };
+/** Rupees for a gram of pure gold at the world price, before import duty. */
+export async function goldGram(supabase: SupabaseClient): Promise<number | null> {
+  const prices = await loadPrices(supabase, ["index:GOLD", "fx:USDINR"], addDays(indiaDate(), -14));
+  const [ounce, dollar] = [prices.get("index:GOLD")?.at(-1)?.price, prices.get("fx:USDINR")?.at(-1)?.price];
+  return ounce && dollar ? (ounce * dollar) / 31.1034768 : null;
 }
 
-/** Main markets now, plus a year of the Nifty. Whatever hasn't answered within `patience` ms is left out. */
-export async function loadMarkets(patience = 1500): Promise<{ quotes: Quote[]; nifty: PricePoint[] }> {
-  const late = new Promise<undefined>((done) => setTimeout(done, patience));
-  const soon = async <T,>({ now, next }: { now: T | undefined; next: Promise<T | undefined> }) => now ?? (await Promise.race([next, late]));
-  const year = (instrument: string) => soon(remember(`Yahoo ${instrument} 1y`, 20_000, () => fromYahoo(instrument, "1y")));
-  const listed = [["Nifty 50", NIFTY], ["India VIX", "index:INDIAVIX"], ["Sensex", "index:SENSEX"], ["Bank Nifty", "index:BANKNIFTY"], ["US dollar", "fx:USDINR"]] as const;
-  const [gift, ...histories] = await Promise.all([soon(remember("NSE GIFT Nifty", 20_000, fromNse)), ...listed.map(([, instrument]) => year(instrument))]);
-  const quotes = listed.flatMap(([name, instrument], i): Quote[] => {
-    const [before, last] = (histories[i] ?? []).slice(-2);
-    return last ? [{ name, price: last.price, change: (last.price / before.price - 1) * 100, prefix: instrument.startsWith("fx:") ? "₹" : undefined }] : [];
-  });
-  if (gift) quotes.splice(quotes[0]?.name === "Nifty 50" ? 1 : 0, 0, gift);
-  return { quotes, nifty: histories[0] ?? [] };
+export type Quote = { name: string; price: number; change: number; prefix?: string; /** Traded in the last 15 minutes. */ live?: boolean };
+
+/** GIFT Nifty trades in GIFT City until late at night. NSE publishes it with its market status. */
+export async function fromNse(): Promise<Quote & { at: number }> {
+  const { giftnifty } = (await (await get("https://www.nseindia.com/api/marketStatus", 8000)).json()) as { giftnifty?: { LASTPRICE: number; PERCHANGE: number; TIMESTMP: string } };
+  if (!giftnifty || !(Number(giftnifty.LASTPRICE) > 0)) throw new Error("no GIFT Nifty in NSE's reply");
+  return { name: "GIFT Nifty", price: Number(giftnifty.LASTPRICE), change: Number(giftnifty.PERCHANGE), at: Date.parse(`${giftnifty.TIMESTMP.replaceAll("-", " ")} GMT+0530`) || Date.now() };
+}
+
+/** A year of the Nifty, or nothing when it takes longer than `patience` ms. */
+export async function niftyYear(patience: number): Promise<PricePoint[]> {
+  const { now, next } = remember("Nifty 1y", 60_000, () => fromYahoo(NIFTY, "1y"));
+  return now ?? (await Promise.race([next, new Promise<undefined>((done) => setTimeout(done, patience))])) ?? [];
 }

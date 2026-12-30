@@ -1,6 +1,6 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { addMonths, indiaDate } from "@/lib/dates";
@@ -10,11 +10,12 @@ import { amfiSchemes } from "@/lib/market";
 import { pushHost } from "@/lib/push";
 import { createClient } from "@/lib/supabase/server";
 import { buildHoldings } from "@/lib/portfolio";
-import type { Etf, Fund, Kind, Sale, Settings } from "@/lib/types";
+import { KINDS } from "@/lib/wealth";
+import type { AssetKind, Etf, Fund, Kind, Sale, Settings } from "@/lib/types";
 
 /** What the page needs to put removed purchases back. */
 export type Removed = { kind: Kind; rows: Record<string, unknown>[]; sales?: Record<string, unknown>[] };
-export type Result = { ok: boolean; message: string; undo?: Removed };
+export type Result = { ok: boolean; message: string; undo?: Removed; path?: string };
 
 const FAILED: Result = { ok: false, message: "That didn't save. Try again in a minute." };
 const table = (kind: Kind) => (kind === "etf" ? "etfs" : "funds");
@@ -38,6 +39,7 @@ function failed(what: string, error: { message: string }): Result {
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const number = (form: FormData, name: string) => (text(form, name) ? Number(text(form, name)) : null);
+const INSTRUMENT = /^(mf:\d{1,9}|etf:[A-Z0-9&_-]{1,24})$/;
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
 /** The fields shared by adding and editing one purchase, or what's wrong with them. */
@@ -219,21 +221,99 @@ export async function restorePurchases({ kind, rows, sales = [] }: Removed): Pro
   return back?.error ? failed("restorePurchases sales", back.error) : saved("Put back");
 }
 
-export async function addGoal(form: FormData): Promise<Result> {
+export async function saveGoal(form: FormData): Promise<Result> {
   const { supabase, userId } = await session();
   const amount = number(form, "target_amount");
   const date = text(form, "target_date");
   const name = text(form, "name").slice(0, 60);
   if (!name || !amount || !(amount > 0)) return { ok: false, message: "Enter a name and an amount." };
   if (!isDate(date) || date <= indiaDate()) return { ok: false, message: "Choose a date in the future." };
-  const { error } = await supabase.from("goals").insert({ user_id: userId, name, target_amount: amount, target_date: date });
-  return error ? failed("addGoal", error) : saved("Goal added");
+  const instruments = form.getAll("instruments").map(String).filter((item) => INSTRUMENT.test(item)).slice(0, 50);
+  const row = { name, target_amount: amount, target_date: date, instruments };
+  const id = text(form, "id");
+  const { error } = id ? await supabase.from("goals").update(row).eq("id", id) : await supabase.from("goals").insert({ ...row, user_id: userId });
+  return error ? failed("saveGoal", error) : saved(id ? "Goal saved" : "Goal added");
 }
 
 export async function removeGoal(id: string): Promise<Result> {
   const { supabase } = await session();
   const { error } = await supabase.from("goals").delete().eq("id", id);
   return error ? failed("removeGoal", error) : saved("Goal removed");
+}
+
+export async function addAlert(form: FormData): Promise<Result> {
+  const { supabase, userId } = await session();
+  const target = number(form, "target");
+  const instrument = text(form, "instrument");
+  if (!target || !(target > 0) || !INSTRUMENT.test(instrument)) return { ok: false, message: "Enter a price." };
+  const { error } = await supabase.from("price_alerts").insert({ user_id: userId, instrument, name: text(form, "name").slice(0, 80), target, above: text(form, "side") !== "below" });
+  return error ? failed("addAlert", error) : saved("Alert added");
+}
+
+export async function removeAlert(id: string): Promise<Result> {
+  const { supabase } = await session();
+  const { error } = await supabase.from("price_alerts").delete().eq("id", id);
+  return error ? failed("removeAlert", error) : saved("Alert removed");
+}
+
+export async function saveAsset(form: FormData): Promise<Result> {
+  const { supabase, userId } = await session();
+  const kind = text(form, "kind") as AssetKind;
+  if (!Object.hasOwn(KINDS, kind)) return { ok: false, message: "Choose what this is." };
+  const [amount, rate, grams, emi] = ["amount", "rate", "grams", "emi"].map((name) => number(form, name));
+  if ([amount, rate, grams, emi].some((value) => value !== null && !(value >= 0))) return { ok: false, message: "Amounts can't be below zero." };
+  if (kind === "gold" ? !grams : amount === null) return { ok: false, message: kind === "gold" ? "Enter the weight in grams." : "Enter an amount." };
+  if (rate !== null && rate > 60) return { ok: false, message: "Check the interest rate." };
+  const end = text(form, "end_date");
+  const from = text(form, "as_of") || indiaDate();
+  if (!isDate(from) || from > indiaDate() || (end && !isDate(end))) return { ok: false, message: "Check the dates." };
+  const row = { kind, name: text(form, "name").slice(0, 80) || KINDS[kind].name, amount, rate, grams, emi, as_of: from, end_date: end || null };
+  const id = text(form, "id");
+  const { error } = id ? await supabase.from("assets").update(row).eq("id", id) : await supabase.from("assets").insert({ ...row, user_id: userId });
+  return error ? failed("saveAsset", error) : saved("Saved");
+}
+
+export async function saveRecord(form: FormData): Promise<Result> {
+  const { supabase, userId } = await session();
+  const row = { title: text(form, "title").slice(0, 100), reference: text(form, "reference").slice(0, 100), nominee: text(form, "nominee").slice(0, 100), note: text(form, "note").slice(0, 500) };
+  if (!row.title) return { ok: false, message: "Enter what this is." };
+  const id = text(form, "id");
+  const { error } = id ? await supabase.from("records").update(row).eq("id", id) : await supabase.from("records").insert({ ...row, user_id: userId });
+  return error ? failed("saveRecord", error) : saved("Saved");
+}
+
+export async function removeEntry(from: "assets" | "records", id: string): Promise<Result> {
+  const { supabase } = await session();
+  if (from !== "assets" && from !== "records") return FAILED;
+  const { error } = await supabase.from(from).delete().eq("id", id);
+  return error ? failed("removeEntry", error) : saved("Removed");
+}
+
+/** Makes a secret address: an invitation for family, or a read-only page. Only its hash is stored. */
+export async function createShare(form: FormData): Promise<Result> {
+  const { supabase, userId } = await session();
+  const kind = text(form, "kind") === "link" ? "link" : "family";
+  const name = text(form, "owner_name").slice(0, 40);
+  if (!name) return { ok: false, message: "Enter your name, so they know whose portfolio it is." };
+  const days = kind === "family" ? 7 : Math.min(90, Math.max(1, number(form, "days") ?? 7));
+  const token = randomBytes(24).toString("base64url");
+  const { error } = await supabase.from("share_links").insert({ user_id: userId, kind, owner_name: name, token_hash: createHash("sha256").update(token).digest("hex"), expires_at: new Date(Date.now() + days * 86_400_000).toISOString() });
+  return error ? failed("createShare", error) : { ...saved("Link ready"), path: `/${kind === "link" ? "share" : "join"}/${token}` };
+}
+
+export async function endShare(id: string): Promise<Result> {
+  const { supabase } = await session();
+  const { error } = await supabase.from("share_links").delete().eq("id", id);
+  return error ? failed("endShare", error) : saved("Sharing stopped");
+}
+
+export async function acceptFamily(form: FormData): Promise<Result> {
+  const { supabase } = await session();
+  const name = text(form, "my_name").slice(0, 40);
+  if (!name) return { ok: false, message: "Enter your name." };
+  const { data, error } = await supabase.rpc("accept_family", { token: text(form, "token"), my_name: name });
+  if (error) return failed("acceptFamily", error);
+  return data ? saved(`You can now see ${data}'s portfolio`) : { ok: false, message: "This invitation was already used, has expired, or is your own." };
 }
 
 export async function logout() {

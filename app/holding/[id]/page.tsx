@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Scale } from "lucide-react";
 import { AboutFund, CategoryCard } from "@/components/fund-details";
 import { Badge } from "@/components/badge";
 import { FundHistory } from "@/components/fund-history";
@@ -8,6 +8,7 @@ import { Header } from "@/components/header";
 import { PriceChart } from "@/components/price-chart";
 import { Purchases, RemoveHolding, Sales } from "@/components/purchases";
 import { Rolling } from "@/components/rolling";
+import { PriceAlerts, type PriceAlert } from "@/components/price-alerts";
 import { Term } from "@/components/term";
 import { Unavailable } from "@/components/unavailable";
 import { addMonths, daysBetween, indiaDate } from "@/lib/dates";
@@ -22,6 +23,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+const EVENTS: Record<string, string> = { managers: "Fund manager", fee: "Yearly fee", risk: "Risk level" };
 const PERIODS = [[1, "1 month"], [6, "6 months"], [12, "1 year"], [36, "3 years, yearly"], [60, "5 years, yearly"]] as const;
 
 export default async function HoldingPage({ params }: PageProps<"/holding/[id]">) {
@@ -34,14 +36,17 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
 
   const details = await loadDetails(supabase, holding.instrument);
   const own = details.facts?.benchmarkCode ? `mf:${details.facts.benchmarkCode}` : null;
-  const [history, { data: ranks }] = await Promise.all([
+  const [history, { data: ranks }, { data: alerts }, { data: events }] = await Promise.all([
     loadPrices(supabase, [holding.instrument, NIFTY, ...(own ? [own] : [])], null),
     supabase.from("fund_ranks").select("date,place,of").eq("instrument", holding.instrument).eq("years", 1).order("date"),
+    supabase.from("price_alerts").select("id,target,above,fired_at").eq("instrument", holding.instrument).order("created_at"),
+    supabase.from("fund_events").select("date,field,before,after").eq("instrument", holding.instrument).order("date", { ascending: false }).limit(10),
   ]);
   const benchmark = own ? (history.get(own) ?? []) : [];
   const points = history.get(holding.instrument) ?? [];
   const nifty = history.get(NIFTY) ?? [];
   const isFund = holding.instrumentType === "mutual_fund";
+  const noun = isFund ? "Fund" : holding.category === "Shares" ? "Share" : "ETF";
   const unit = isFund ? "NAV" : "price";
   const tone = holding.gain >= 0 ? "up" : "down";
   const move = holding.lastMove;
@@ -71,6 +76,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
         <div className="page-head">
           <Link className="back" href="/"><ArrowLeft size={16} />Holdings</Link>
           <div className="title"><Badge name={holding.short_name} category={holding.category} large /><div><h1>{holding.short_name}</h1><p>{holding.name}, {holding.category}</p></div></div>
+          <div className="title-tools">{isFund ? <Link className="quiet-button alert-button" href={`/compare?a=${holding.code}`}><Scale size={16} />Compare</Link> : null}{holding.price ? <PriceAlerts instrument={holding.instrument} name={holding.short_name} price={holding.price} alerts={(alerts ?? []) as PriceAlert[]} /> : null}</div>
         </div>
         <dl className="card summary">
           <div><dt>Current value</dt><dd><Rolling text={inr.format(holding.currentValue)} /></dd></div>
@@ -81,8 +87,8 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
         <div className="grid">
           {points.length > 1 ? <PriceChart points={points} purchases={holding.purchases} title={isFund ? "NAV" : "Price"} /> : <section className="card"><p className="hint">No price history yet. It usually appears by tomorrow morning.</p></section>}
           <section className="card">
-            <div className="card-head"><h2>{isFund ? "Fund" : "ETF"} returns</h2></div>
-            <table className="returns"><thead><tr><th>Period</th><th>{isFund ? "Fund" : "ETF"}</th><th>Nifty 50</th>{benchmark.length ? <th><Term word="benchmark">{details.facts!.benchmark}</Term></th> : null}</tr></thead><tbody>
+            <div className="card-head"><h2>{noun} returns</h2></div>
+            <table className="returns"><thead><tr><th>Period</th><th>{noun}</th><th>Nifty 50</th>{benchmark.length ? <th><Term word="benchmark">{details.facts!.benchmark}</Term></th> : null}</tr></thead><tbody>
               {PERIODS.map(([length, label]) => {
                 const values = [periodReturn(points, length), periodReturn(nifty, length), ...(benchmark.length ? [periodReturn(benchmark, length)] : [])];
                 return <tr key={label}><td>{label}</td>{values.map((value, i) => <td key={i} className={value === null ? "" : value >= 0 ? "up" : "down"}>{value === null ? "Too new" : signedPercent(value, 1)}</td>)}</tr>;
@@ -96,6 +102,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
           <CategoryCard category={holding.category} facts={details.facts} peers={details.peers} />
         </div>
         <FundHistory rolling={[1, 3, 5].map((years) => ({ years, returns: rollingReturns(points, years) }))} fall={worstFall(points)} ranks={ranks ?? []} />
+        {events?.length ? <section className="card"><div className="card-head"><h2>What changed in this fund</h2></div><ul className="lines">{events.map((event) => <li key={event.date + event.field}><span className="grow"><strong>{EVENTS[event.field] ?? "Changed"}</strong><small>{event.before} to {event.after}</small></span><span className="muted">{friendlyDate(event.date)}</span></li>)}</ul></section> : null}
         <Purchases holding={holding} />
         <Sales holding={holding} />
         <section className="card detail"><dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><RemoveHolding holding={holding} /></section>

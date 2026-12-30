@@ -34,11 +34,15 @@ export async function updateSession(request: NextRequest) {
   if (!data?.claims && !isLogin) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    // An invitation should still be there after signing in.
+    if (request.nextUrl.pathname.startsWith("/join/")) loginUrl.searchParams.set("next", request.nextUrl.pathname);
     return NextResponse.redirect(loginUrl);
   }
   if (data?.claims && isLogin) {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = "/";
+    homeUrl.search = "";
     return NextResponse.redirect(homeUrl);
   }
   return response;

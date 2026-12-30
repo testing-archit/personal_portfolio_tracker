@@ -1,4 +1,4 @@
-import { loadMarkets } from "@/lib/market";
+import { loadMarkets } from "@/lib/live";
 
 export const dynamic = "force-dynamic";
 

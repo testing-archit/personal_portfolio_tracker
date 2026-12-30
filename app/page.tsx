@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AddHolding } from "@/components/add-holding";
 import { Allocation } from "@/components/allocation";
 import { Calendar } from "@/components/calendar";
+import { Calculators } from "@/components/calculators";
 import { Contribution } from "@/components/contribution";
 import { Goals } from "@/components/goals";
 import { Header } from "@/components/header";
@@ -16,12 +17,13 @@ import { Today } from "@/components/today";
 import { Unavailable } from "@/components/unavailable";
 import { Xray } from "@/components/xray";
 import { APP_NAME } from "@/lib/brand";
-import { addDays, daysBetween, indiaDate } from "@/lib/dates";
+import { addDays, addMonths, daysBetween, indiaDate } from "@/lib/dates";
 import { friendlyDate, shortDate, signedInr, signedPercent } from "@/lib/format";
 import { milestones, onThisDay, periodMove, streak, whyItMoved } from "@/lib/insights";
 import { loadPortfolio } from "@/lib/load";
 import { NIFTY } from "@/lib/market";
 import { getDailyMovement, getNiftyComparison, getSeries, xirr } from "@/lib/portfolio";
+import { loadInflation } from "@/lib/rates";
 import { dueDates } from "@/lib/sips";
 import { longTermFrom } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
@@ -36,7 +38,8 @@ function thin(points: PricePoint[], most = 60) {
 }
 
 export default async function Dashboard() {
-  const portfolio = await loadPortfolio(await createClient());
+  const supabase = await createClient();
+  const [portfolio, inflation] = await Promise.all([loadPortfolio(supabase), loadInflation(supabase)]);
   if (!portfolio) return <Unavailable />;
   const { prices, start, goals, sips, all } = portfolio;
   const holdings = portfolio.holdings.map((holding) => ({ ...holding, trend: thin(holding.trend) }));
@@ -63,6 +66,8 @@ export default async function Dashboard() {
   const best = series.reduce((a, b) => (gainOf(b) > gainOf(a) ? b : a));
   const worst = series.reduce((a, b) => (gainOf(b) < gainOf(a) ? b : a));
 
+  const halfYearAgo = addMonths(indiaDate(), -6);
+  const goalFunds = holdings.map((holding) => ({ instrument: holding.instrument, name: holding.short_name, value: holding.currentValue, monthly: holding.flows.reduce((sum, flow) => sum + (flow.amount > 0 && flow.date > halfYearAgo ? flow.amount : 0), 0) / 6 }));
   const quiet = !!portfolio.settings.quiet;
   const week = periodMove(movements, addDays(series.at(-1)!.date, -7));
   const undated = holdings.filter((holding) => !holding.firstDate);
@@ -104,7 +109,7 @@ export default async function Dashboard() {
           <Calendar movements={movements} />
           <Suspense fallback={<div className="skeleton" />}><Xray holdings={holdings} flows={all.flatMap((holding) => holding.flows)} today={today} /></Suspense>
         </TabPanel>
-        <TabPanel id="planner"><Sips sips={sips} today={today} /><Goals goals={goals} current={current} today={today} /><Mix key={holdings.map((item) => item.category).join()} holdings={holdings} current={current} /></TabPanel>
+        <TabPanel id="planner"><Sips sips={sips} today={today} /><Goals goals={goals} funds={goalFunds} today={today} /><Calculators current={Math.round(current)} monthly={Math.round(goalFunds.reduce((sum, fund) => sum + fund.monthly, 0) / 500) * 500 || 5000} today={today} inflation={inflation.length ? inflation.slice(-10).reduce((sum, item) => sum + item.percent, 0) / inflation.slice(-10).length : 5} /><Mix key={holdings.map((item) => item.category).join()} holdings={holdings} current={current} settings={portfolio.settings} /></TabPanel>
       </div>
       <footer>
         <p>{fundDate ? `Fund NAVs are from ${friendlyDate(fundDate)}. New ones usually arrive late in the evening on business days. ETF and index prices can be delayed.` : "ETF and index prices can be delayed."}</p>

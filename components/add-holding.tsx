@@ -8,7 +8,7 @@ import { Dialog } from "@/components/dialog";
 import { CATEGORIES, guessCategory, shortName } from "@/lib/fund-names";
 import type { Holding, Kind } from "@/lib/types";
 
-function FundSearch({ onPick }: { onPick: (match: SchemeMatch) => void }) {
+export function FundSearch({ onPick }: { onPick: (match: SchemeMatch) => void }) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ query: string; matches: SchemeMatch[] | null } | null>(null);
   const text = query.trim();
@@ -56,6 +56,7 @@ function FundAmounts() {
   );
 }
 
+/** ETFs and shares are both bought on NSE by quantity. */
 const EtfAmounts = () => (
   <>
     <label>Quantity<input name="units" type="number" min="0.000001" step="0.000001" required /></label>
@@ -85,22 +86,23 @@ export function AddHolding({ holding }: { holding?: Pick<Holding, "instrumentTyp
 }
 
 function NewHolding({ onDone }: { onDone: () => void }) {
-  const [kind, setKind] = useState<Kind>("mutual_fund");
+  const [kind, setKind] = useState<Kind | "share">("mutual_fund");
   const [fund, setFund] = useState<SchemeMatch | null>(null);
   return (
     <>
       <div className="segmented" role="group" aria-label="Type">
         <button type="button" aria-pressed={kind === "mutual_fund"} onClick={() => setKind("mutual_fund")}>Mutual fund</button>
         <button type="button" aria-pressed={kind === "etf"} onClick={() => setKind("etf")}>ETF</button>
+        <button type="button" aria-pressed={kind === "share"} onClick={() => setKind("share")}>Share</button>
       </div>
-      {kind === "etf" ? (
-        <ActionForm key="etf" action={addPurchase} submit="Add investment" onDone={onDone} onCancel={onDone} className="form">
+      {kind !== "mutual_fund" ? (
+        <ActionForm key={kind} action={addPurchase} submit="Add investment" onDone={onDone} onCancel={onDone} className="form">
           <input type="hidden" name="kind" value="etf" />
-          <label className="wide">Full name<input name="name" placeholder="Nippon India ETF Nifty BeES" minLength={2} required /></label>
-          <label>NSE symbol<input name="code" placeholder="NIFTYBEES" autoCapitalize="characters" required /></label>
-          <label>Name to show<input name="short_name" placeholder="Nifty BeES" minLength={2} required /></label>
+          <label className="wide">Full name<input name="name" placeholder={kind === "share" ? "Tata Consultancy Services" : "Nippon India ETF Nifty BeES"} minLength={2} required /></label>
+          <label>NSE symbol<input name="code" placeholder={kind === "share" ? "TCS" : "NIFTYBEES"} autoCapitalize="characters" required /></label>
+          <label>Name to show<input name="short_name" placeholder={kind === "share" ? "TCS" : "Nifty BeES"} minLength={2} required /></label>
           <EtfAmounts />
-          <label className="wide">Category<select name="category" defaultValue="Index">{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
+          {kind === "share" ? <input type="hidden" name="category" value="Shares" /> : <label className="wide">Category<select name="category" defaultValue="Index">{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>}
         </ActionForm>
       ) : !fund ? <FundSearch onPick={setFund} /> : (
         <ActionForm key="fund" action={addPurchase} submit="Add investment" onDone={onDone} onCancel={onDone} className="form">

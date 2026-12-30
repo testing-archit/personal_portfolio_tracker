@@ -7,8 +7,8 @@ import { APP_NAME } from "@/lib/brand";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 import { login } from "./actions";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
+  const { error, next } = await searchParams;
   const configured = Boolean(supabaseUrl && supabaseKey);
 
   return (
@@ -20,6 +20,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p>Sign in to see your investments.</p>
         {!configured ? <p className="form-error">{APP_NAME} isn&apos;t connected to its database yet. Add the variables listed in .env.example.</p> : null}
         <form action={login}>
+          {next ? <input type="hidden" name="next" value={next} /> : null}
           <label>Email<input name="email" type="email" required autoComplete="email" autoCapitalize="none" /></label>
           <PasswordField />
           {error ? <p className="form-error" role="alert">{error}</p> : null}

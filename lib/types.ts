@@ -102,3 +102,9 @@ export type Settings = {
   targets?: Record<string, number>;
   drift?: number;
 };
+
+export type AssetKind = "fd" | "ppf" | "epf" | "nps" | "gold" | "property" | "cash" | "loan" | "other";
+export type Asset = { id: string; kind: AssetKind; name: string; amount: number | null; rate: number | null; grams: number | null; emi: number | null; as_of: string; end_date: string | null };
+/** Where something is held and who inherits it. */
+export type KeptRecord = { id: string; title: string; reference: string; nominee: string; note: string };
+export type Share = { id: string; user_id: string; kind: "family" | "link"; owner_name: string; viewer_id: string | null; viewer_name: string | null; expires_at: string; created_at: string };

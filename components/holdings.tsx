@@ -46,7 +46,7 @@ export function Holdings({ holdings, quiet }: { holdings: Holding[]; quiet?: boo
         <h2>Holdings ({visible.length})</h2>
         <div className="tools">
           <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" aria-label="Search holdings" /></label>
-          <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)} aria-label="Show"><option value="all">All types</option><option value="mutual_fund">Mutual funds</option><option value="etf">ETFs</option></select>
+          <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)} aria-label="Show"><option value="all">All types</option><option value="mutual_fund">Mutual funds</option><option value="etf">ETFs and shares</option></select>
           <select className="sort-select" value={sort.by} onChange={(event) => { const by = event.target.value as Column; setSort({ by, down: by !== "name" }); }} aria-label="Sort holdings">{(["value", "return", "move", "invested", "name"] as Column[]).map((id) => <option key={id} value={id}>{COLUMNS[id].label}</option>)}</select>
         </div>
       </div>

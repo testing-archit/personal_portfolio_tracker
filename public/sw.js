@@ -35,7 +35,7 @@ async function page(request) {
     const response = await fetch(request);
     // Being sent to the sign-in page means nobody is signed in: keep nothing.
     if (new URL(response.url).pathname === "/login") await caches.delete(PAGES);
-    else if (response.ok) await cache.put(key, response.clone());
+    else if (response.ok && !/^\/(share|join)\//.test(key)) await cache.put(key, response.clone());
     return response;
   } catch {
     return (await cache.match(key)) ?? (await cache.match("/")) ?? sorry();

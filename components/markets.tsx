@@ -1,7 +1,7 @@
 import { LiveQuotes } from "@/components/live-quotes";
 import { Rolling } from "@/components/rolling";
 import { shortDate, signedPercent } from "@/lib/format";
-import { loadMarkets } from "@/lib/market";
+import { loadMarkets } from "@/lib/live";
 
 const level = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -15,7 +15,7 @@ export async function Markets() {
   const line = prices.map((price, i) => `${i ? "L" : "M"}${((i / (prices.length - 1)) * 1000).toFixed(1)} ${(20 + (1 - (price - low) / spread) * 300).toFixed(1)}`).join("");
   const year = (prices.at(-1)! / prices[0] - 1) * 100;
   const last = nifty.at(-1)!;
-  const before = (last.price / nifty.at(-2)!.price - 1) * 100;
+  const before = quotes.find((quote) => quote.name === "Nifty 50")?.change ?? (last.price / nifty.at(-2)!.price - 1) * 100;
   return (
     <section className="markets" aria-label="Markets today">
       <div className="market-main">

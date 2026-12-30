@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Bell, Download, Eye, EyeOff, FileUp, LogOut, Moon, MoreVertical, Printer, RefreshCw, Settings as Gear, Sun } from "lucide-react";
+import { Activity, Bell, Download, Eye, EyeOff, FileUp, LogOut, Moon, MoreVertical, Printer, RefreshCw, Scale, Settings as Gear, Sun } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { logout } from "@/app/actions";
 import { ImportStatement } from "@/components/import-statement";
@@ -13,7 +14,7 @@ import type { Holding, Settings as Choices } from "@/lib/types";
 
 function exportCsv(holdings: Holding[]) {
   const header = ["Holding", "Type", "Category", "AMFI code or symbol", "Bought", "Units", "Price paid", "Invested", "Latest price", "Price date", "Current value", "Gain", "Return %"];
-  const rows = holdings.flatMap((holding) => holding.purchases.map((purchase) => [holding.name, holding.instrumentType === "etf" ? "ETF" : "Mutual fund", holding.category, holding.code, purchase.date ?? "", purchase.units?.toFixed(4) ?? "", purchase.price ?? "", purchase.amount, holding.price ?? "", holding.priceDate ?? "", purchase.value.toFixed(2), (purchase.value - purchase.amount).toFixed(2), ((purchase.value / purchase.amount - 1) * 100).toFixed(2)]));
+  const rows = holdings.flatMap((holding) => holding.purchases.map((purchase) => [holding.name, holding.category === "Shares" ? "Share" : holding.instrumentType === "etf" ? "ETF" : "Mutual fund", holding.category, holding.code, purchase.date ?? "", purchase.units?.toFixed(4) ?? "", purchase.price ?? "", purchase.amount, holding.price ?? "", holding.priceDate ?? "", purchase.value.toFixed(2), (purchase.value - purchase.amount).toFixed(2), ((purchase.value / purchase.amount - 1) * 100).toFixed(2)]));
   download(`poonji-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
 }
 
@@ -62,6 +63,8 @@ export function PortfolioControls({ holdings, telegram, settings, pushKey }: Pro
       <button className="icon-button" popoverTarget="more-menu" aria-label="More" title="More"><MoreVertical size={18} /></button>
       <div id="more-menu" className="menu" popover="auto" ref={menu}>
         <button onClick={() => startRefresh(() => router.refresh())}><RefreshCw className={refreshing ? "spin" : ""} size={16} />Refresh prices</button>
+        <Link href="/live" onClick={choose(() => {})}><Activity size={16} />Live markets</Link>
+        <Link href="/compare" onClick={choose(() => {})}><Scale size={16} />Compare funds</Link>
         <button onClick={choose(() => setDialog("import"))}><FileUp size={16} />Import statement</button>
         {holdings.length ? <button onClick={choose(() => exportCsv(holdings))}><Download size={16} />Export to CSV</button> : null}
         {holdings.length ? <button onClick={choose(() => setTimeout(() => window.print(), 50))}><Printer size={16} />Print or save as PDF</button> : null}
