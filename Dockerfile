@@ -1,11 +1,14 @@
 # syntax=docker/dockerfile:1
 # Built on the host's own architecture; the output is plain JavaScript, so only the
 # final stage needs to match the server (linux/amd64).
+# Empty, unless the build is given a folder of packages already downloaded: --build-context npm=~/.npm
+FROM scratch AS npm
+
 FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=bind,from=npm,target=/root/.npm,rw npm ci --prefer-offline --no-audit --no-fund
 COPY . .
 RUN npm run build
 # Native image libraries for the build machine; the app doesn't use next/image.
