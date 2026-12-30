@@ -73,6 +73,12 @@ def about(lots, text):
     return lots, None
 
 
+def about_markets(text):
+    """Whether it's the markets that are asked about, not how someone's own money compares with them."""
+    low = " ".join(words(text))
+    return bool(re.search(r"\b(nifty|sensex|vix|crude|markets?|dollar)\b", low)) and not re.search(r"\b(my|i|me|portfolio|fund|index fund|bought|against|compared|beat)\b", low)
+
+
 def period(text, today, latest):
     low = text.lower()
     if re.search(r"\btoday|day's\b", low):
@@ -148,7 +154,7 @@ def reply(text, lots, prices, user, today):
     if why or span or has("fall|fell|is down|is up|am i up|am i down|rise|rose|change|changed|gain|gained|earn|earned|lost|loss|profit|return|returns|doing|perform|performance"):
         if span == "day" or why and not since:
             before = max((d for l in own for d, _ in prices.get(l["instrument"], []) if d < latest), default=latest)
-            parts = sorted(((sum(worth(l, prices, latest) - worth(l, prices, before) for l in group), n) for n, group in by_holding(own).items()), key=lambda x: -abs(x[0]))
+            parts = sorted(((moved(group, prices, before, latest), n) for n, group in by_holding(own).items()), key=lambda x: -abs(x[0]))
             total = sum(p for p, _ in parts)
             return f"{name or 'Your portfolio'} moved {rupees(total, True)} on {day(latest)}.\n" + "\n".join(f"{n}: {rupees(p, True)}" for p, n in parts[:5])
         if since:

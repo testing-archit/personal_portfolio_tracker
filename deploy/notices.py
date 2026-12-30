@@ -70,7 +70,7 @@ def for_portfolio(lots, prices, settings, today):
             found.append((f"drift:{today:%Y-%m}", "Your mix has moved away from your target", f"{name} is {abs(off):.0f} points {'above' if off > 0 else 'below'} what you set. New money can bring it back without selling.", "/#planner"))
     if today.weekday() == 6:
         start = latest - timedelta(days=7)
-        base = sum(worth(l, start) for l in held if not l["date"] or l["date"] <= start.isoformat())
+        base = sum(worth(l, start) if not l["date"] or l["date"] <= start.isoformat() else l["amount"] for l in held)
         move = sum(worth(l, latest) - (worth(l, start) if not l["date"] or l["date"] <= start.isoformat() else l["amount"]) for l in held)
         if base:
             found.append((f"week:{today}", f"Your week: {percent(move / base * 100)}", f"{rupees(move, True)}. Your recap is ready.", "/recap"))
@@ -131,16 +131,19 @@ def collect():
         for e in rows("select instrument, date, field, before, after from public.fund_events where date > current_date - 5"):
             if e["instrument"] in held:
                 found.append((f"event:{e['instrument']}:{e['date']}:{e['field']}", f"{held[e['instrument']]}: {FIELDS[e['field']].lower()}", f"From {e['before']} to {e['after']}.", f"/holding/{e['instrument'].replace(':', '-')}"))
+        fired = []
         for a in rows(f"select id, instrument, name, target, above from public.price_alerts where user_id = '{user}' and fired_at is null"):
             last = next(iter(rows(f"select price from public.prices where instrument = '{a['instrument']}' order by date desc limit 1")), None)
             if last and hit(a, last["price"]):
-                found.append((f"alert:{a['id']}", f"{a['name']} is {'above' if a['above'] else 'below'} ₹{a['target']:g}", f"The latest price is ₹{last['price']:.2f}.", f"/holding/{a['instrument'].replace(':', '-')}"))
-                sql(f"update public.price_alerts set fired_at = now() where id = '{a['id']}';")
+                found.append((f"alert:{a['id']}", f"{a['name']} is {'above' if a['above'] else 'below'} ₹{a['target']:,.2f}", f"The latest price is ₹{last['price']:,.2f}.", f"/holding/{a['instrument'].replace(':', '-')}"))
+                fired.append(a["id"])
         if user in phones and not settings.get("quiet"):
             ready = p.summary(lots, prices)
             if ready:
                 found.append((f"day:{ready[0]}", ready[2]["big"], f"{ready[2]['pill']['text']} {ready[2]['note']}", "/"))
         save(user, found)
+        for alert in fired:  # Only once it's safely saved.
+            sql(f"update public.price_alerts set fired_at = now() where id = '{alert}';")
 
 
 def push(token, phone, message):

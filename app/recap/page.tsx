@@ -29,7 +29,7 @@ export default async function Recap({ searchParams }: { searchParams: Promise<{ 
   const move = periodMove(moves, from);
   if (!move) return <Story slides={[{ kind: "words", title: "Nothing to recap yet", text: "Come back once a few days of prices are in." }]} share={null} />;
   const word = yearly ? "year" : "week";
-  const best = movers(holdings, prices, from);
+  const best = movers(holdings, prices, from, end);
   const rising = [...best].sort((a, b) => b.percent - a.percent);
   const nifty = prices.get(NIFTY) ?? [];
   const began = from > start ? from : start;

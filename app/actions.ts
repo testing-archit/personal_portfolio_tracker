@@ -16,7 +16,7 @@ import { KINDS } from "@/lib/wealth";
 import type { AssetKind, Etf, Fund, Kind, Sale, Settings } from "@/lib/types";
 
 /** What the page needs to put removed purchases back. */
-export type Removed = { kind: Kind; rows: Record<string, unknown>[]; sales?: Record<string, unknown>[] };
+export type Removed = { kind: Kind; rows: Record<string, unknown>[]; sales?: Record<string, unknown>[]; /** SIPs that were running. */ sips?: string[] };
 export type Result = { ok: boolean; message: string; undo?: Removed; path?: string };
 
 const FAILED: Result = { ok: false, message: "That didn't save. Try again in a minute." };
@@ -106,6 +106,7 @@ export async function updatePurchase(form: FormData): Promise<Result> {
   const kind: Kind = text(form, "kind") === "etf" ? "etf" : "mutual_fund";
   const purchase = readPurchase(form, kind);
   if (typeof purchase === "string") return { ok: false, message: purchase };
+  if (await breaksSales(supabase, kind, [text(form, "id")], purchase)) return NEEDED;
   const { data, error } = await supabase.from(table(kind)).update({ ...purchase, updated_at: new Date().toISOString() }).eq("id", text(form, "id")).select("id");
   if (error) return failed("updatePurchase", error);
   return data.length ? saved("Purchase saved") : { ok: false, message: "That purchase is no longer there. Refresh the page." };
@@ -113,6 +114,7 @@ export async function updatePurchase(form: FormData): Promise<Result> {
 
 export async function removePurchases(kind: Kind, ids: string[], what: string): Promise<Result> {
   const { supabase } = await session();
+  if (await breaksSales(supabase, kind, ids)) return NEEDED;
   const { data, error } = await supabase.from(table(kind)).delete().in("id", ids).select();
   return error ? failed("removePurchases", error) : saved(`${what} removed`, { kind, rows: data });
 }
@@ -124,8 +126,8 @@ export async function removeHolding(kind: Kind, code: string, what: string): Pro
   if (error) return failed("removeHolding", error);
   const instrument = `${kind === "etf" ? "etf" : "mf"}:${code}`;
   const { data: sales } = await supabase.from("sales").delete().eq("instrument", instrument).select();
-  if (kind === "mutual_fund") await supabase.from("sips").update({ paused: true }).eq("scheme_code", code);
-  return saved(`${what} removed`, { kind, rows, sales: sales ?? [] });
+  const { data: sips } = kind === "mutual_fund" ? await supabase.from("sips").update({ paused: true }).eq("scheme_code", code).eq("paused", false).select("id") : { data: null };
+  return saved(`${what} removed`, { kind, rows, sales: sales ?? [], sips: sips?.map((sip) => sip.id) ?? [] });
 }
 
 /** Whether every recorded sale is covered by units bought on or before its date. */
@@ -134,6 +136,25 @@ function covered(funds: Fund[], etfs: Etf[], sales: Sale[], prices: Parameters<t
   const wanted = sales.reduce((sum, sale) => sum + sale.units, 0);
   const sold = holding?.sold.reduce((sum, item) => sum + item.units, 0) ?? 0;
   return wanted - sold < 0.001;
+}
+
+const NEEDED: Result = { ok: false, message: "A sale you recorded needs these units. Remove that sale first." };
+
+/** Whether removing these purchases, or giving them new figures, would leave a recorded sale with too few units. */
+async function breaksSales(supabase: Awaited<ReturnType<typeof createClient>>, kind: Kind, ids: string[], next?: object) {
+  const { data: sales } = await supabase.from("sales").select("id,instrument,sale_date,units,price");
+  if (!sales?.length) return false;
+  const portfolio = await loadPortfolio(supabase);
+  const { data } = await supabase.from(table(kind)).select("*");
+  const rows = (data ?? []) as (Fund & Etf)[];
+  const code = (row: Fund & Etf) => (kind === "etf" ? `etf:${row.symbol}` : `mf:${row.scheme_code}`);
+  const wanted = rows.find((row) => ids.includes(row.id));
+  const own = wanted ? (sales as Sale[]).filter((sale) => sale.instrument === code(wanted)) : [];
+  if (!portfolio || !wanted || !own.length) return false;
+  const before = rows.filter((row) => code(row) === code(wanted));
+  const after = next ? before.map((row) => (ids.includes(row.id) ? { ...row, ...next } : row)) : before.filter((row) => !ids.includes(row.id));
+  const fits = (list: (Fund & Etf)[]) => covered(kind === "etf" ? [] : list, kind === "etf" ? list : [], own, portfolio.prices);
+  return fits(before) && !fits(after);
 }
 
 export async function addSale(form: FormData): Promise<Result> {
@@ -213,13 +234,14 @@ export async function saveSettings(change: Settings): Promise<Result> {
   return problem ? failed("saveSettings", problem) : saved("Saved");
 }
 
-export async function restorePurchases({ kind, rows, sales = [] }: Removed): Promise<Result> {
+export async function restorePurchases({ kind, rows, sales = [], sips = [] }: Removed): Promise<Result> {
   const { supabase, userId } = await session();
   const fields = kind === "etf"
     ? ["id", "symbol", "exchange", "name", "short_name", "category", "quantity", "avg_price", "invested_amount", "purchase_date", "created_at"]
-    : ["id", "scheme_code", "name", "short_name", "category", "invested_amount", "purchase_date", "units", "purchase_nav", "created_at"];
+    : ["id", "scheme_code", "name", "short_name", "category", "invested_amount", "purchase_date", "units", "purchase_nav", "sip_id", "created_at"];
   const { error } = await supabase.from(table(kind)).insert(rows.map((row) => ({ ...Object.fromEntries(fields.map((field) => [field, row[field] ?? null])), user_id: userId })));
   if (error) return failed("restorePurchases", error);
+  if (sips.length) await supabase.from("sips").update({ paused: false }).in("id", sips);
   const back = sales.length ? await supabase.from("sales").insert(sales.map((sale) => ({ ...sale, user_id: userId }))) : null;
   return back?.error ? failed("restorePurchases sales", back.error) : saved("Put back");
 }
@@ -350,7 +372,7 @@ export async function acceptFamily(form: FormData): Promise<Result> {
 
 export async function logout() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" }); // Only here: signing out of a laptop shouldn't sign the phone out.
   redirect("/login");
 }
 

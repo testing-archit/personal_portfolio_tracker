@@ -92,6 +92,8 @@ export function buildHoldings(funds: Fund[], etfs: Etf[], prices: Prices, sales:
     const firstDate = all.find((purchase) => purchase.date)?.date ?? null;
     const trend = history.filter((point) => !dated || !firstDate || point.date >= firstDate);
     const previous = history.at(-2);
+    // Units bought since the price before didn't move with it.
+    const moving = previous ? purchases.reduce((sum, purchase) => sum + ((purchase.date ?? "") <= previous.date ? (purchase.units ?? 0) : 0), 0) : 0;
     const flows: Flow[] = [...all.flatMap((purchase) => (purchase.date ? [{ date: purchase.date, amount: purchase.original.amount }] : [])), ...sold.map((item) => ({ date: item.soldOn, amount: -item.proceeds }))];
     const { row } = group.rows[0];
     return {
@@ -118,7 +120,7 @@ export function buildHoldings(funds: Fund[], etfs: Etf[], prices: Prices, sales:
       isEstimated: purchases.some((purchase) => purchase.estimated),
       xirr: dated && latest ? xirr(flows, currentValue, latest.date) : null,
       trend,
-      lastMove: latest && previous && units ? { amount: (latest.price - previous.price) * units, percent: (latest.price / previous.price - 1) * 100, since: previous.date, date: latest.date } : null,
+      lastMove: latest && previous && units && moving ? { amount: (latest.price - previous.price) * moving, percent: (latest.price / previous.price - 1) * 100, since: previous.date, date: latest.date } : null,
     };
   }).sort((a, b) => b.currentValue - a.currentValue);
 }
@@ -172,6 +174,9 @@ export function getDailyMovement(series: PortfolioPoint[]): DailyMovement[] {
     return { date: point.date, amount, change: Math.abs(change) < 0.005 ? 0 : change };
   });
 }
+
+/** Percent gained on everything ever put in. `net` is that less what was taken out. */
+export const returnOnMoneyIn = (value: number, net: number, putIn: number) => ((value - net) / putIn) * 100;
 
 /** What the same amounts, put into the Nifty 50 on the same days, would be worth. */
 export function getNiftyComparison(series: PortfolioPoint[], nifty: PricePoint[]): number[] | null {

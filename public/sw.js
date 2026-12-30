@@ -30,12 +30,14 @@ const sorry = () => new Response("<!doctype html><meta name=viewport content='wi
 
 async function page(request) {
   const cache = await caches.open(PAGES);
-  const key = new URL(request.url).pathname;
+  // These two show different things at the same address, depending on what follows it.
+  const { pathname, search } = new URL(request.url);
+  const key = /^\/(recap|compare)$/.test(pathname) ? pathname + search : pathname;
   try {
     const response = await fetch(request);
     // Being sent to the sign-in page means nobody is signed in: keep nothing.
     if (new URL(response.url).pathname === "/login") await caches.delete(PAGES);
-    else if (response.ok && !/^\/(share|join)\//.test(key)) await cache.put(key, response.clone());
+    else if (response.ok && !response.redirected && !/^\/(share|join)\//.test(key)) await cache.put(key, response.clone());
     return response;
   } catch {
     return (await cache.match(key)) ?? (await cache.match("/")) ?? sorry();

@@ -1,0 +1,48 @@
+// One test for each mistake found in the full review of 31 December 2026.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compactInr } from "@/lib/format";
+import { movers, sameMoney } from "@/lib/insights";
+import { buildHoldings, returnOnMoneyIn } from "@/lib/portfolio";
+import { exitLoad, lotsToday } from "@/lib/tax";
+import type { Fund, Holding } from "@/lib/types";
+
+const fund = (id: string, date: string, amount: number, units: number) => ({ id, scheme_code: 1, name: "A Fund", short_name: "A", category: "Mid Cap", purchase_date: date, invested_amount: amount, units, purchase_nav: null }) as unknown as Fund;
+const prices = new Map([["mf:1", [{ date: "2026-12-29", price: 10 }, { date: "2026-12-30", price: 11 }, { date: "2027-01-04", price: 20 }]]]);
+const until = (date: string) => new Map([["mf:1", prices.get("mf:1")!.filter((point) => point.date <= date)]]);
+
+test("an exit load that spares part of the units isn't read as that part", () => {
+  const text = "Exit Load for units in excess of 10% of the investment,1% will be charged for redemption within 6 months";
+  assert.deepEqual(exitLoad(text), { percent: 1, days: 183, free: 10 });
+  assert.deepEqual(exitLoad("Exit load of 1%, if redeemed within 180 days."), { percent: 1, days: 180, free: 0 });
+  const holdings = buildHoldings([fund("a", "2026-12-01", 18000, 2000)], [], until("2026-12-29"));
+  assert.equal(lotsToday(holdings, new Map([["mf:1", text]]), "2026-12-31")[0].load, 180);
+});
+
+test("units bought at the latest price haven't gained anything today", () => {
+  const [holding] = buildHoldings([fund("a", "2026-12-01", 900, 100), fund("b", "2026-12-30", 1100, 100)], [], until("2026-12-30"));
+  assert.equal(holding.lastMove!.amount, 100);
+  assert.equal(buildHoldings([fund("b", "2026-12-30", 1100, 100)], [], until("2026-12-30"))[0].lastMove, null);
+});
+
+test("last year's recap stops at the end of the year", () => {
+  const holdings = buildHoldings([fund("a", "2026-12-01", 900, 100), fund("b", "2027-01-02", 1100, 100)], [], prices);
+  assert.equal(movers(holdings, prices, "2026-12-29", "2026-12-31")[0].amount, 100);
+});
+
+test("a sold purchase without a date is left out of the deposit comparison", () => {
+  const gone = { short_name: "Gold", currentValue: 0, purchases: [], sold: [{ boughtOn: null }], flows: [{ date: "2026-05-01", amount: -500 }] } as unknown as Holding;
+  assert.deepEqual(sameMoney([gone]).flows, []);
+});
+
+test("return is worked out on all the money put in, even after taking out more than that", () => {
+  assert.equal(returnOnMoneyIn(500, -200, 1000), 70);
+  assert.equal(returnOnMoneyIn(1100, 1000, 1000), 10);
+});
+
+test("short amounts round up into the next unit, and can be negative", () => {
+  assert.equal(compactInr(99_960), "₹1L");
+  assert.equal(compactInr(9_999_000), "₹1Cr");
+  assert.equal(compactInr(8_500), "₹8.5K");
+  assert.equal(compactInr(-500_000), "−₹5L");
+});

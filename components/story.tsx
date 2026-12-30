@@ -17,6 +17,7 @@ const percent = (value: number) => `${value >= 0 ? "+" : "−"}${Math.abs(value)
 
 /** Gains are drawn around zero; a `whole` value fills the space it moves in. */
 function Line({ points, whole }: { points: number[]; whole?: boolean }) {
+  if (points.length < 2) return null;
   const [low, high] = whole ? [Math.min(...points), Math.max(...points)] : [Math.min(0, ...points), Math.max(0, ...points)];
   const floor = whole ? 200 : 10 + (1 - (0 - low) / (high - low || 1)) * 180;
   const y = (value: number) => 10 + (1 - (value - low) / (high - low || 1)) * 180;
@@ -36,7 +37,7 @@ function Art({ slide }: { slide: Slide }) {
     ))}</ul>;
   }
   if (slide.days) {
-    const most = Math.max(...slide.days.map(Math.abs));
+    const most = Math.max(0.01, ...slide.days.map(Math.abs));
     return <div className="story-days" aria-hidden="true">{slide.days.map((value, i) => <i key={i} className={value >= 0 ? "rise" : "fall"} style={{ "--i": i, height: `${8 + (Math.abs(value) / most) * 42}%` } as React.CSSProperties} />)}</div>;
   }
   // The coin from the logo, dropped once per milestone.

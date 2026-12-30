@@ -1,7 +1,14 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+
+/** The language belongs to the person, so it follows them to a new phone and doesn't stay for the next one. */
+async function rememberLanguage(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data } = await supabase.from("settings").select("data").maybeSingle();
+  (await cookies()).set("folio-language", (data?.data as { language?: string } | undefined)?.language === "hi" ? "hi" : "en", { maxAge: 31_536_000, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: true });
+}
 
 export async function login(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -11,6 +18,7 @@ export async function login(formData: FormData) {
   const wanted = String(formData.get("next") ?? "");
   const next = /^\/join\/[\w-]{20,60}$/.test(wanted) ? wanted : "/";
   if (error) redirect(`/login?${new URLSearchParams({ error: "That email or password is incorrect.", ...(next === "/" ? {} : { next }) })}`);
+  await rememberLanguage(supabase);
   redirect(next);
 }
 
@@ -26,5 +34,6 @@ export async function finishFaceLogin(id: string, credential: unknown): Promise<
   const supabase = await createClient();
   const { error } = await supabase.auth.passkey.verifyAuthentication({ challengeId: id, credential: credential as never });
   if (error) console.error("finishFaceLogin:", error.message);
+  else await rememberLanguage(supabase);
   return !error;
 }

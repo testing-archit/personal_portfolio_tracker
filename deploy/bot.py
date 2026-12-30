@@ -124,17 +124,29 @@ class Reply:
         telegram(self.token, "sendPhoto" if picture else "sendMessage", {"chat_id": self.chat, "caption" if picture else "text": text, **extra}, picture)
 
 
-# What each chat has been asked to confirm: {chat: (when, what, details)}. Forgotten after 15 minutes.
+# What each chat has been asked to confirm: {chat: (when, what, details, number)}. Forgotten after 15 minutes.
+# The number is on the buttons too, so an older question's button can't confirm a newer one.
 WAITING = {}
 
 
 def wait_for(chat, what, details):
-    WAITING[chat] = (time.time(), what, details)
+    number = format(time.time_ns() // 1000, "x")
+    WAITING[chat] = (time.time(), what, details, number)
+    return number
 
 
 def waiting(chat, what):
-    since, kind, details = WAITING.get(chat, (0, None, None))
+    since, kind, details, _ = WAITING.get(chat, (0, None, None, None))
     return details if kind == what and time.time() - since < 900 else None
+
+
+def confirmed(chat, what, number):
+    """The details a button belongs to, once. Taking them out in one step means two quick presses can't save twice."""
+    entry = WAITING.pop(chat, None)
+    if entry and entry[3] != number:
+        WAITING.setdefault(chat, entry)  # Another question's button: that one still stands.
+        return None
+    return entry[2] if entry and entry[1] == what and time.time() - entry[0] < 900 else None
 
 
 def quoted(value):
@@ -148,13 +160,13 @@ def as_person(user, statement):
 
 
 def describe(p):
-    paid = f"{p['units']:g} at ₹{p['price']:g}" if p["units"] else rupees(p["amount"])
+    paid = f"{p['units']:.6f}".rstrip("0").rstrip(".") + f" at ₹{p['price']:,.2f}" if p["units"] else rupees(p["amount"])
     return f"{paid} in {p['name']}, bought on {day(p['date'])} {p['date'].year}"
 
 
 def offer(reply, chat, purchase):
-    wait_for(chat, "add", purchase)
-    reply.show(f"Add this purchase?\n\n{describe(purchase)}" + ("" if purchase["units"] else "\nUnits will be worked out from that day's NAV."), {"inline_keyboard": [[button("Add it", "add:yes"), button("Cancel", "no")]]})
+    number = wait_for(chat, "add", purchase)
+    reply.show(f"Add this purchase?\n\n{describe(purchase)}" + ("" if purchase["units"] else "\nUnits will be worked out from that day's NAV."), {"inline_keyboard": [[button("Add it", f"add:{number}"), button("Cancel", "no")]]})
 
 
 def start_purchase(reply, chat, user, found, lots):
@@ -168,8 +180,8 @@ def start_purchase(reply, chat, user, found, lots):
             return reply.show(f"For {name} I need the quantity and price, like: bought 10 {name} at 95.50")
         return offer(reply, chat, {**found, "instrument": instrument, "name": name, "label": next(l for l in lots if l["instrument"] == instrument)})
     if held:
-        wait_for(chat, "pick", {**found, "choices": {i: {"name": n, "label": next(l for l in lots if l["instrument"] == i)} for i, n in held.items()}})
-        return reply.show("Which one did you buy?", {"inline_keyboard": [[button(name, f"pick:{instrument}")] for instrument, name in held.items()] + [[button("Cancel", "no")]]})
+        number = wait_for(chat, "pick", {**found, "choices": {i: {"name": n, "label": next(l for l in lots if l["instrument"] == i)} for i, n in held.items()}})
+        return reply.show("Which one did you buy?", {"inline_keyboard": [[button(name, f"pick:{number}:{instrument}")] for instrument, name in held.items()] + [[button("Cancel", "no")]]})
     if found["units"]:
         return reply.show("I can add shares and ETFs you already hold. For a new one, use Add investment in Poonji.", OPEN)
     query = urllib.parse.quote(" ".join(found["words"]))
@@ -178,8 +190,8 @@ def start_purchase(reply, chat, user, found, lots):
         schemes = json.load(response)[:8]
     if not schemes:
         return reply.show(f"I couldn't find a fund called \"{' '.join(found['words'])}\". Try fewer words of its name.")
-    wait_for(chat, "pick", {**found, "choices": {f"mf:{s['code']}": {"name": s["name"], "label": None} for s in schemes}})
-    reply.show("You don't hold that yet. Which fund is it?", {"inline_keyboard": [[button(s["name"][:60], f"pick:mf:{s['code']}")] for s in schemes] + [[button("Cancel", "no")]]})
+    number = wait_for(chat, "pick", {**found, "choices": {f"mf:{s['code']}": {"name": s["name"], "label": None} for s in schemes}})
+    reply.show("You don't hold that yet. Which fund is it?", {"inline_keyboard": [[button(s["name"][:60], f"pick:{number}:mf:{s['code']}")] for s in schemes] + [[button("Cancel", "no")]]})
 
 
 GUESSES = [("index|nifty|sensex", "Index"), (r"small\s*cap", "Small Cap"), (r"large\s*(&|and)\s*mid", "Other"), (r"mid\s*cap", "Mid Cap"), ("flexi", "Flexi Cap"), (r"large\s*cap|bluechip", "Large Cap"), ("liquid|debt|bond|gilt|duration|overnight", "Debt"), ("hybrid|balanced|arbitrage", "Hybrid")]
@@ -215,11 +227,11 @@ def read_pdf(token, chat, reply, file_id, password):
         return reply.show("That password doesn't open the file. Send the one you chose when you asked for the statement." if password else "What's the PDF's password? It's the one you chose when you asked for the statement. I'll delete your message as soon as I've used it.", {"inline_keyboard": [[button("Cancel", "no")]]})
     if found.get("problem"):
         return reply.show(found["problem"])
-    wait_for(chat, "import", {"purchases": found["purchases"], "sold": found["sold"]})
+    number = wait_for(chat, "import", {"purchases": found["purchases"], "sold": found["sold"]})
     lines = [f"• {f['name']}: {f['purchases']} purchase{'s' if f['purchases'] != 1 else ''}" + (f", {f['sales']} sale{'s' if f['sales'] != 1 else ''}" if f["sales"] else "") for f in found["funds"]]
     skipped = [f"• {f['name']}: {f['problem']}" for f in found["left"]]
     text = "I read your statement:\n\n" + "\n".join(lines[:15]) + ("\n\nLeft out:\n" + "\n".join(skipped[:5]) if skipped else "") + "\n\nImporting replaces what Poonji has for these funds. Other holdings stay as they are."
-    reply.show(text[:3900], {"inline_keyboard": [[button("Import", "import:yes"), button("Cancel", "no")]]})
+    reply.show(text[:3900], {"inline_keyboard": [[button("Import", f"import:{number}"), button("Cancel", "no")]]})
 
 
 def save_statement(user, found):
@@ -266,17 +278,17 @@ def answer(token, chat, text, message=None, sent=None):
     if message is not None and text == "no":
         WAITING.pop(chat, None)
         return reply.show("Cancelled. Nothing was changed.")
-    if message is not None and (text in ("add:yes", "import:yes") or text.startswith("pick:")):
-        kind = "pick" if text.startswith("pick:") else text.split(":")[0]
-        details = waiting(chat, kind)
-        WAITING.pop(chat, None)  # First, so pressing twice can't save twice.
-        chosen = details and kind == "pick" and details["choices"].get(text[5:])
+    if message is not None and re.match(r"(add|import|pick):", text):
+        kind, number, *rest = text.split(":", 2)
+        details = confirmed(chat, kind, number)
+        picked = rest[0] if rest else ""
+        chosen = details and kind == "pick" and details["choices"].get(picked)
         if not details or (kind == "pick" and not chosen):
             return reply.show("That was a while ago, so I've let it go. Please send it again.")
         if kind == "pick":
-            if text.startswith("pick:etf:") and not details["units"]:
+            if picked.startswith("etf:") and not details["units"]:
                 return reply.show(f"For {chosen['name']} I need the quantity and price, like: bought 10 {chosen['name']} at 95.50")
-            return offer(reply, chat, {**details, "instrument": text[5:], **chosen})
+            return offer(reply, chat, {**details, "instrument": picked, **chosen})
         if kind == "add":
             save_purchase(user, details)
             return reply.show(f"Added: {describe(details)}.", folio.MENU)
@@ -304,6 +316,8 @@ def answer(token, chat, text, message=None, sent=None):
         return reply.show("There are no holdings in your Poonji yet. Add one there and it will show up here.")
     if action == "holdings":
         return reply.show("Which one?", holdings_menu(held))
+    if typed and ask.about_markets(text) and not find(held, text):
+        return reply.show(markets_text(), {"inline_keyboard": [[button("Refresh", "markets")] + HOME]})
     answered = ask.reply(text, held, prices, user, folio.TODAY_NOW()) if typed and not find(held, text) else None
     if answered:
         return reply.show(answered, folio.MENU)

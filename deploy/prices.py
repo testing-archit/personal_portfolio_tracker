@@ -116,7 +116,14 @@ def update_prices():
     total = 0
     for code in sorted(codes):
         if f"mf:{code}" not in known:
-            total += save(attempt(f"history {code}", lambda: full_history(code)))
+            try:
+                total += save(full_history(code))
+            except Exception as error:
+                # Without its past, the last few days alone would look like all there is, and it
+                # would never be asked for again. Leave the fund for the next run instead.
+                print(f"history {code}: {type(error).__name__}")
+                attempt.failed = True
+                codes = codes - {code}
     if codes:
         # Reaches back over any days missed, but AMFI allows at most 90 at a time.
         oldest = min([known.get(f"mf:{c}", TODAY) for c in codes] + [TODAY - timedelta(days=10)])

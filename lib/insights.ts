@@ -9,8 +9,8 @@ import type { DailyMovement, Holding, PortfolioPoint } from "@/lib/types";
  * telling what a deposit would have earned, and counting its value on one side only would be unfair.
  */
 export function sameMoney(holdings: Holding[]): { flows: Holding["flows"]; current: number; left: string[] } {
-  const whole = holdings.filter((holding) => holding.purchases.every((purchase) => purchase.date));
-  return { flows: whole.flatMap((holding) => holding.flows), current: whole.reduce((sum, holding) => sum + holding.currentValue, 0), left: holdings.filter((holding) => !whole.includes(holding)).map((holding) => holding.short_name) };
+  const whole = holdings.filter((holding) => holding.purchases.every((purchase) => purchase.date) && (holding.sold ?? []).every((item) => item.boughtOn));
+  return { flows: whole.flatMap((holding) => holding.flows), current: whole.reduce((sum, holding) => sum + holding.currentValue, 0), left: holdings.filter((holding) => holding.purchases.length && !whole.includes(holding)).map((holding) => holding.short_name) };
 }
 
 export type Period = { from: string; to: string; amount: number; percent: number; days: number; up: number };
@@ -24,16 +24,16 @@ export function periodMove(movements: DailyMovement[], from: string): Period | n
 
 export type Mover = { id: string; name: string; category: string; percent: number; amount: number };
 
-/** How each holding did since a date, or since it was bought if that's later. Largest effect first. */
-export function movers(holdings: Holding[], prices: Prices, from: string): Mover[] {
+/** How each holding did from a date, or since it was bought if that's later, up to `to`. Largest effect first. */
+export function movers(holdings: Holding[], prices: Prices, from: string, to = "9999"): Mover[] {
   return holdings.flatMap((holding) => {
     const history = prices.get(holding.instrument) ?? [];
-    const latest = history.at(-1);
+    const latest = history.findLast((point) => point.date <= to);
     if (!latest) return [];
     let amount = 0;
     let base = 0;
     for (const purchase of holding.purchases) {
-      if (!purchase.units) continue;
+      if (!purchase.units || (purchase.date ?? "") > to) continue;
       const start = purchase.date && purchase.date > from ? purchase.amount / purchase.units : priceOn(history, from);
       if (!start) continue;
       amount += (latest.price - start) * purchase.units;

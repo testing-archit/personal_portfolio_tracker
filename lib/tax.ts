@@ -61,11 +61,12 @@ export function bill(gains: Gain[], slabRate: number): Bill {
 }
 
 /** Exit loads read "1%, if redeemed within 180 days." Null when there is none or it's worded some other way. */
-export function exitLoad(text: string | null | undefined): { percent: number; days: number } | null {
-  const match = text?.match(/(\d+(?:\.\d+)?)\s*%.*?within\s+(\d+)\s*(day|month|year)/i);
+export function exitLoad(text: string | null | undefined): { percent: number; days: number; /** Share of the units that can leave without a charge. */ free: number } | null {
+  // The charge is the last percentage before "within": an earlier one can be the part that's let off.
+  const match = text?.match(/(\d+(?:\.\d+)?)\s*%[^%]*?within\s+(\d+)\s*(day|month|year)/i);
   if (!match) return null;
-  const days = Number(match[2]) * { day: 1, month: 30, year: 365 }[match[3].toLowerCase() as "day" | "month" | "year"];
-  return { percent: Number(match[1]), days };
+  const days = Math.ceil(Number(match[2]) * { day: 1, month: 30.44, year: 365 }[match[3].toLowerCase() as "day" | "month" | "year"]);
+  return { percent: Number(match[1]), days, free: Number(text!.match(/(?:in excess of|more than|over|beyond)\s+(\d+(?:\.\d+)?)\s*%/i)?.[1] ?? 0) };
 }
 
 export type Lot = Gain & { id: string; estimated: boolean; longFrom: string | null; daysLeft: number | null; load: number; loadUntil: string | null };
@@ -78,7 +79,7 @@ export function lotsToday(holdings: Holding[], loads: Map<string, string | null>
       if (!purchase.units) return [];
       const longFrom = purchase.date ? longTermFrom(holding, purchase.date) : null;
       const loadUntil = rule && purchase.date ? addDays(purchase.date, rule.days) : null;
-      const load = loadUntil && loadUntil >= today ? (purchase.value * rule!.percent) / 100 : 0;
+      const load = loadUntil && loadUntil >= today ? (purchase.value * (1 - rule!.free / 100) * rule!.percent) / 100 : 0;
       return [{ ...toGain(holding, { boughtOn: purchase.date, soldOn: today, units: purchase.units, cost: purchase.amount, proceeds: purchase.value - load }), id: purchase.id, estimated: purchase.estimated, longFrom, daysLeft: longFrom && longFrom > today ? daysBetween(today, longFrom) : null, load, loadUntil: load ? loadUntil : null }];
     });
   });

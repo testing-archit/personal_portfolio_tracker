@@ -4,18 +4,29 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Activity, Bell, Download, Eye, EyeOff, FileUp, LogOut, Moon, MoreVertical, Printer, RefreshCw, Scale, Settings as Gear, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { logout } from "@/app/actions";
+import { logout, stopPush } from "@/app/actions";
 import { ImportStatement } from "@/components/import-statement";
 import { Settings } from "@/components/settings";
 import { TelegramSummary } from "@/components/telegram-summary";
 import { forgetPages } from "@/components/worker";
 import { download } from "@/lib/download";
+import { indiaDate } from "@/lib/dates";
 import type { Holding, Settings as Choices } from "@/lib/types";
 
 function exportCsv(holdings: Holding[]) {
   const header = ["Holding", "Type", "Category", "AMFI code or symbol", "Bought", "Units", "Price paid", "Invested", "Latest price", "Price date", "Current value", "Gain", "Return %"];
   const rows = holdings.flatMap((holding) => holding.purchases.map((purchase) => [holding.name, holding.category === "Shares" ? "Share" : holding.instrumentType === "etf" ? "ETF" : "Mutual fund", holding.category, holding.code, purchase.date ?? "", purchase.units?.toFixed(4) ?? "", purchase.price ?? "", purchase.amount, holding.price ?? "", holding.priceDate ?? "", purchase.value.toFixed(2), (purchase.value - purchase.amount).toFixed(2), ((purchase.value / purchase.amount - 1) * 100).toFixed(2)]));
-  download(`poonji-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+  download(`poonji-${indiaDate()}.csv`, [header, ...rows]);
+}
+
+/** Leaves nothing behind on this device: saved pages, and notifications about this person's money. */
+async function signOut() {
+  await forgetPages();
+  try {
+    const known = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+    if (known) { await stopPush(known.endpoint); await known.unsubscribe(); }
+  } catch { /* Signing out matters more. */ }
+  await logout();
 }
 
 type Props = { holdings: Holding[]; telegram: "unavailable" | "off" | "on"; settings: Choices; pushKey: string | null };
@@ -70,7 +81,7 @@ export function PortfolioControls({ holdings, telegram, settings, pushKey }: Pro
         {holdings.length ? <button onClick={choose(() => setTimeout(() => window.print(), 50))}><Printer size={16} />Print or save as PDF</button> : null}
         {telegram !== "unavailable" ? <button onClick={choose(() => setDialog("telegram"))}><Bell size={16} />Evening summary{telegram === "on" ? " (on)" : ""}</button> : null}
         <button onClick={choose(() => setDialog("settings"))}><Gear size={16} />Settings</button>
-        <form action={logout} onSubmit={forgetPages}><button><LogOut size={16} />Sign out</button></form>
+        <form action={signOut}><button><LogOut size={16} />Sign out</button></form>
       </div>
       {dialog === "import" ? <ImportStatement onClose={() => setDialog(null)} /> : null}
       {dialog === "settings" ? <Settings settings={settings} publicKey={pushKey} onClose={() => setDialog(null)} /> : null}

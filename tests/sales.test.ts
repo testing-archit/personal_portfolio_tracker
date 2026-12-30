@@ -48,8 +48,8 @@ test("tax follows the holding period, the allowance and set-off rules", () => {
 });
 
 test("reads exit loads and applies them only while they last", () => {
-  assert.deepEqual(exitLoad("Exit load of 1%, if redeemed within 180 days."), { percent: 1, days: 180 });
-  assert.deepEqual(exitLoad("Exit load of 1%, if redeemed within 1 month."), { percent: 1, days: 30 });
+  assert.deepEqual(exitLoad("Exit load of 1%, if redeemed within 180 days."), { percent: 1, days: 180, free: 0 });
+  assert.deepEqual(exitLoad("Exit load of 1%, if redeemed within 1 month."), { percent: 1, days: 31, free: 0 });
   assert.equal(exitLoad("Nil"), null);
   const holdings = buildHoldings([fund("a", "2025-01-01", 1000, 100), fund("b", "2026-05-25", 1000, 50)], [], prices);
   const lots = lotsToday(holdings, new Map([["mf:1", "Exit load of 1%, if redeemed within 180 days."]]), "2026-06-02");

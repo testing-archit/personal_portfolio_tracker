@@ -20,12 +20,16 @@ export async function GET(request: Request) {
   if (!portfolio?.holdings.length) return new Response("Nothing to share yet", { status: 404 });
   const { holdings, all, prices, start } = portfolio;
   const today = indiaDate();
-  const series = getSeries(all, prices, start);
-  const from = asked === "week" ? addDays(series.at(-1)!.date, -7) : asked === "year" ? `${Number(today.slice(0, 4)) - (today.slice(5, 7) === "01" ? 2 : 1)}-12-31` : start;
+  // January's yearly card is of the year that just ended, like the recap.
+  const january = today.slice(5, 7) === "01";
+  const end = asked === "year" && january ? `${Number(today.slice(0, 4)) - 1}-12-31` : today;
+  const series = getSeries(all, prices, start).filter((point) => point.date <= end);
+  if (series.length < 2) return new Response("Nothing to share yet", { status: 404 });
+  const from = asked === "week" ? addDays(series.at(-1)!.date, -7) : asked === "year" ? `${Number(today.slice(0, 4)) - (january ? 2 : 1)}-12-31` : start;
   const move = periodMove(getDailyMovement(series), from);
   if (!move) return new Response("Nothing to share yet", { status: 404 });
   const nifty = prices.get(NIFTY) ?? [];
-  const [then, now] = [priceOn(nifty, from > start ? from : start), nifty.at(-1)?.price];
+  const [then, now] = [priceOn(nifty, from > start ? from : start), priceOn(nifty, end)];
   const total = holdings.reduce((sum, holding) => sum + holding.currentValue, 0);
   const mix = [...Map.groupBy(holdings, (holding) => holding.category)].map(([name, items]) => ({ name, share: (items.reduce((sum, item) => sum + item.currentValue, 0) / total) * 100 })).sort((a, b) => b.share - a.share);
   const tone = (value: number) => (value >= 0 ? "#34d399" : "#ff6b70");

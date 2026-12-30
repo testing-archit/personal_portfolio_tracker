@@ -22,7 +22,7 @@ import { friendlyDate, shortDate, signedInr, signedPercent } from "@/lib/format"
 import { milestones, onThisDay, periodMove, streak, whyItMoved } from "@/lib/insights";
 import { loadPortfolio } from "@/lib/load";
 import { NIFTY } from "@/lib/market";
-import { getDailyMovement, getNiftyComparison, getSeries, xirr } from "@/lib/portfolio";
+import { getDailyMovement, getNiftyComparison, getSeries, returnOnMoneyIn, xirr } from "@/lib/portfolio";
 import { loadInflation } from "@/lib/rates";
 import { dueDates } from "@/lib/sips";
 import { longTermFrom } from "@/lib/tax";
@@ -58,11 +58,13 @@ export default async function Dashboard() {
   const invested = holdings.reduce((sum, item) => sum + item.invested_amount, 0);
   const current = holdings.reduce((sum, item) => sum + item.currentValue, 0);
   const nifty = getNiftyComparison(series, prices.get(NIFTY) ?? []);
-  const niftyPercent = nifty ? (nifty.at(-1)! / series.at(-1)!.net - 1) * 100 : null;
+  const putIn = all.reduce((sum, item) => sum + item.invested_amount + item.sold.reduce((cost, part) => cost + part.cost, 0), 0);
+  const { net } = series.at(-1)!;
+  const niftyPercent = nifty ? returnOnMoneyIn(nifty.at(-1)!, net, putIn) : null;
   const latest = movements.at(-1);
   const gainOf = (point: (typeof series)[number]) => point.value - point.net;
   // With money taken out, the index is compared on everything put in, sold units included.
-  const overall = (current / series.at(-1)!.net - 1) * 100;
+  const overall = returnOnMoneyIn(current, net, putIn);
   const best = series.reduce((a, b) => (gainOf(b) > gainOf(a) ? b : a));
   const worst = series.reduce((a, b) => (gainOf(b) < gainOf(a) ? b : a));
 
@@ -88,7 +90,7 @@ export default async function Dashboard() {
       <Header portfolio={{ ...portfolio, holdings }} />
       <div className="wrap">
         <TabPanel id="holdings">
-          <Today greeting={greeting} quiet={quiet} why={whyItMoved(holdings)} soon={soon} sip={nextSip} marks={milestones(series, start, today)} months={streak(all, today)} past={onThisDay(series, today)} now={current} yearly={today.slice(5, 7) === "12" || today.slice(5, 7) === "01"} />
+          <Today greeting={greeting} quiet={quiet} why={whyItMoved(holdings)} soon={soon} sip={nextSip} marks={milestones(series, start, today)} months={streak(all, today)} past={onThisDay(series, today)} now={current} year={today.slice(5, 7) === "12" ? "Your year so far" : today.slice(5, 7) === "01" ? `Your ${Number(today.slice(0, 4)) - 1}` : null} />
           <Hero series={series} nifty={nifty} current={current} invested={invested}>
             <dl className="hero-stats">
               {quiet ? (week ? <div><dt>This week</dt><dd className={week.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(week.amount)}</span><small>{signedPercent(week.percent)}</small></dd></div> : null) : latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={latest.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}

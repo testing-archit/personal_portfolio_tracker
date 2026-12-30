@@ -22,8 +22,10 @@ export function signedPercent(value: number, digits = 2) {
 
 /** ₹8.5K, ₹5L, ₹1.2Cr. */
 export function compactInr(value: number) {
-  const [size, unit] = value >= 1e7 ? [1e7, "Cr"] : value >= 1e5 ? [1e5, "L"] : value >= 1e3 ? [1e3, "K"] : [1, ""];
-  return `₹${Number((value / size).toFixed(1))}${unit}`;
+  // The limits sit just below each unit, so 99,960 is ₹1L and not ₹100K.
+  const amount = Math.abs(value);
+  const [size, unit] = amount >= 9_995_000 ? [1e7, "Cr"] : amount >= 99_950 ? [1e5, "L"] : amount >= 999.5 ? [1e3, "K"] : [1, ""];
+  return `${value < 0 ? "−" : ""}₹${Number((amount / size).toFixed(1))}${unit}`;
 }
 
 // Written out because browsers disagree with the server on short names ("Sep" or "Sept"),
