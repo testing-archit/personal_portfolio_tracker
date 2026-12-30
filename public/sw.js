@@ -31,9 +31,10 @@ const sorry = () => new Response("<!doctype html><meta name=viewport content='wi
 /** Fetches a page and keeps it for next time. */
 async function renew(request, cache, key) {
   const response = await fetch(request);
-  // Being sent to the sign-in page means nobody is signed in: keep nothing.
-  if (response.type === "opaqueredirect" || new URL(response.url).pathname === "/login") await caches.delete(PAGES);
-  else if (response.ok && !response.redirected && !/^\/(share|join)\//.test(key)) await cache.put(key, response.clone());
+  // The sign-in or landing page means nobody is signed in: keep nothing.
+  if (response.type === "opaqueredirect" || response.headers.has("x-landing") || new URL(response.url).pathname === "/login") await caches.delete(PAGES);
+  // Public pages may be kept by anyone, so they come without no-store and aren't kept here.
+  else if (response.ok && /no-store/.test(response.headers.get("cache-control")) && !response.redirected && !/^\/(share|join)\//.test(key)) await cache.put(key, response.clone());
   return response;
 }
 

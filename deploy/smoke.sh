@@ -19,18 +19,15 @@ bash migrate.sh # A second run must change nothing.
 dc up -d --wait
 app=http://127.0.0.1:3020
 [ "$(curl -fsS $app/healthz)" = "$2" ]
-[ "$(curl -s -o /dev/null -w '%{http_code}' $app/)" = 307 ]
 curl -fsS $app/login | grep 'Welcome back' > /dev/null
-# The public address shows its own pages, renewed hourly, and nothing private under any path.
-site() { curl -s --path-as-is -H 'Host: poonji.architgupta.tech' "$@"; }
-site $app/ | grep 'fills the pot' > /dev/null
-site $app/sitemap.xml | grep '/capital-gains-tax-calculator' > /dev/null
-site -D - -o /dev/null $app/sip-calculator | grep -i 's-maxage=3600' > /dev/null
-for path in login tax wealth live holding/mf-120586 share/x join/x markets healthz push telegram-card share-card bot-statement sw.js site; do
-  code=$(site -o /dev/null -w '%{http_code}' $app/$path)
-  [ "$code" = 404 ] || { echo "The public address answers $code at /$path"; exit 1; }
-done
-[ "$(site -X POST -o /dev/null -w '%{http_code}' $app/)" = 405 ]
+# Signed out, "/" is the landing page, private pages lead to the sign-in page and unknown ones don't exist.
+curl -fsS $app/ | grep 'fills the pot' > /dev/null
+curl -fsS $app/sitemap.xml | grep '/capital-gains-tax-calculator' > /dev/null
+curl -fsS -D - -o /dev/null $app/sip-calculator | grep -i 's-maxage=3600' > /dev/null
+curl -fsS -D - -o /dev/null $app/ | grep -i 'cache-control: private' > /dev/null
+code() { curl -s -o /dev/null -w '%{http_code}' "$app/$1"; }
+for path in '?app=1' tax wealth live compare recap share-card holding/mf-120586 family/x join/x; do [ "$(code "$path")" = 307 ] || { echo "/$path opened without a login"; exit 1; }; done
+[ "$(code nope)" = 404 ]
 . ./.env
 dc exec -T -e SERVICE="$SERVICE_ROLE_KEY" folio node --input-type=module - <<'JS'
 const base = process.env.SUPABASE_URL, anon = process.env.SUPABASE_ANON_KEY;

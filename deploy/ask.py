@@ -126,7 +126,7 @@ def reply(text, lots, prices, user, today):
                 due.append((when, sip["short_name"], sip["amount"] * (1 + sip["step_up"] / 100) ** (months // 12)))
         return "Coming up:\n" + "\n".join(f"{day(when)}: {rupees(amount)} into {name}" for when, name, amount in sorted(due)) if due else "You have no running SIPs in Poonji. Add one with Add investment, then Monthly SIP."
     if has("tax|taxes|ltcg|stcg"):
-        return "The Tax page works that out for each purchase, with what's tax-free this year:\nhttps://portfolio.architgupta.tech/tax"
+        return "The Tax page works that out for each purchase, with what's tax-free this year:\nhttps://poonji.architgupta.tech/tax"
     if has("goals?|on track"):
         goals = rows(f"select name, target_amount, target_date, instruments from public.goals where user_id = '{user}' order by target_date")
         lines = [f"{g['name']}: {sum(worth(l, prices, latest) for l in lots if not g['instruments'] or l['instrument'] in g['instruments']) / g['target_amount'] * 100:.0f}% of {rupees(g['target_amount'])}, by {day(date.fromisoformat(g['target_date']))} {g['target_date'][:4]}" for g in goals]

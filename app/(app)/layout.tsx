@@ -6,6 +6,7 @@ import { Opening, startOpening } from "@/components/opening";
 import { ToastProvider } from "@/components/toast";
 import { Worker } from "@/components/worker";
 import { APP_BY, APP_NAME } from "@/lib/brand";
+import { SITE_URL } from "@/lib/site";
 import "@/app/globals.css";
 
 // Kept in the repo so a build downloads nothing.
@@ -16,9 +17,10 @@ const font = localFont({ src: "../../assets/fonts/Onest-latin.woff2", variable: 
 const PHONES = [[320, 568, 2], [375, 667, 2], [414, 736, 3], [375, 812, 3], [414, 896, 2], [414, 896, 3], [390, 844, 3], [428, 926, 3], [393, 852, 3], [430, 932, 3], [402, 874, 3], [420, 912, 3], [440, 956, 3]];
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://portfolio.architgupta.tech"),
+  metadataBase: new URL(SITE_URL),
   title: `${APP_NAME} ${APP_BY}`,
   applicationName: APP_NAME,
+  manifest: "/manifest.webmanifest",
   appleWebApp: { title: APP_NAME, startupImage: PHONES.map(([w, h, ratio]) => ({ url: `/launch/${w * ratio}x${h * ratio}.png`, media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)` })) },
   robots: { index: false, follow: false },
   description: "A private view of your mutual funds and ETFs.",

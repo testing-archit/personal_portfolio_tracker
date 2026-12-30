@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { SitePage } from "@/components/site/page";
-import { APP_URL, pageMeta } from "@/lib/site";
+import { pageMeta } from "@/lib/site";
 
 const PATH = "/install";
 export const metadata = pageMeta(PATH);
@@ -14,7 +15,7 @@ export default function Page() {
         <h2>Android</h2>
         <ol><li>Open this site in Chrome.</li><li>Tap the menu, the three dots at the top right.</li><li>Tap <strong>Add to Home screen</strong>, then <strong>Install</strong>.</li></ol>
         <h2>For the private tracker</h2>
-        <p>The steps are the same, but start from <a href={APP_URL} rel="nofollow">the tracker&apos;s own address</a> and sign in first. The two can sit side by side.</p>
+        <p><Link href="/login" rel="nofollow">Sign in</Link> first, then follow the same steps from the page with your holdings. The icon will open your portfolio.</p>
         <h2>Is it on Google Play or the App Store?</h2>
         <p>Not yet. If you find an app called Poonji in a store today, it isn&apos;t this one.</p>
       </div>

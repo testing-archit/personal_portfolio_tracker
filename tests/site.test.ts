@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { PAGES, pageMeta, SITE_HOST, structured } from "@/lib/site";
+import { hasSession, isPrivate } from "@/lib/places";
+import { PAGES, pageMeta, structured } from "@/lib/site";
 import { saleTax } from "@/lib/tax";
 
 test("every public page exists, and has its own title and description of a length search results can show", () => {
   for (const page of PAGES) {
-    assert.ok(existsSync(`app/(site)/site${page.path === "/" ? "" : page.path}/page.tsx`), page.path);
+    assert.ok(existsSync(`app/(site)${page.path === "/" ? "/welcome" : page.path}/page.tsx`), page.path);
     assert.ok(page.title.length <= 60, `${page.path} title is ${page.title.length}`);
     assert.ok(page.kind === "info" || page.description.length >= 80, `${page.path} description is short`);
     assert.ok(page.description.length <= 160, `${page.path} description is ${page.description.length}`);
@@ -16,8 +17,11 @@ test("every public page exists, and has its own title and description of a lengt
   for (const key of ["path", "title", "description"] as const) assert.equal(new Set(PAGES.map((page) => page[key])).size, PAGES.length, key);
 });
 
-test("the public address is the same everywhere it has to be written out", () => {
-  for (const file of ["proxy.ts", "next.config.ts"]) assert.ok(readFileSync(file, "utf8").includes(`"${SITE_HOST}"`), file);
+test("every page of the private app needs a login", () => {
+  const folders = readdirSync("app/(app)", { withFileTypes: true }).filter((item) => item.isDirectory()).map((item) => item.name);
+  for (const folder of folders) if (folder !== "share") assert.ok(isPrivate(`/${folder}`) && isPrivate(`/${folder}/x`), folder);
+  for (const page of PAGES) assert.ok(!isPrivate(page.path), page.path);
+  assert.ok(hasSession([{ name: "sb-folio-gateway-auth-token.0" }]) && !hasSession([{ name: "folio-language" }]));
 });
 
 const sale = { boughtOn: "2024-01-10", soldOn: "2026-06-15", cost: 500_000, proceeds: 800_000, used: 0, slab: 30 };

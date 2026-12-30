@@ -1,6 +1,7 @@
 import Image from "next/image";
+import Link from "next/link";
 import { SitePage } from "@/components/site/page";
-import { APP_URL, pageMeta } from "@/lib/site";
+import { pageMeta } from "@/lib/site";
 
 const PATH = "/portfolio-tracker";
 export const metadata = pageMeta(PATH);
@@ -19,7 +20,7 @@ export default function Page() {
         <h2>How it treats your data</h2>
         <p>Each person sees only their own portfolio, and what someone has chosen to share with them. Statements are read in the browser and never uploaded. Private pages are kept out of search engines.</p>
         <h2>Can I use it?</h2>
-        <p>Not yet, unless you&apos;ve been invited. The calculators and guides here are open to everyone. If you have a login, <a href={APP_URL} rel="nofollow">sign in here</a>.</p>
+        <p>Not yet, unless you&apos;ve been invited. The calculators and guides here are open to everyone. If you have a login, <Link href="/login" rel="nofollow">sign in here</Link>.</p>
       </div>
     </SitePage>
   );

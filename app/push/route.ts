@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { sendNotification } from "web-push";
 import { fromBot } from "@/lib/bot-auth";
 import { pushHost } from "@/lib/push";
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
   const { endpoint, keys, message } = (await request.json()) as { endpoint: string; keys: { p256dh: string; auth: string }; message: object };
   if (!pushHost(endpoint)) return new Response("Unknown push service", { status: 410 });
   try {
-    await sendNotification({ endpoint, keys }, JSON.stringify(message), { vapidDetails: { subject: "https://portfolio.architgupta.tech", publicKey, privateKey }, TTL: 86_400, timeout: 10_000 });
+    await sendNotification({ endpoint, keys }, JSON.stringify(message), { vapidDetails: { subject: SITE_URL, publicKey, privateKey }, TTL: 86_400, timeout: 10_000 });
     return new Response("Sent");
   } catch (error) {
     // 404 and 410 mean the phone has turned notifications off; the caller then forgets it.

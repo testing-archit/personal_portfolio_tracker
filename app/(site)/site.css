@@ -6,11 +6,12 @@
 .skip:focus { top: 12px; }
 .site-head { position: sticky; top: 0; z-index: 10; padding-top: env(safe-area-inset-top); background: var(--card); border-bottom: 1px solid var(--rule); }
 .site-head > div, .site-page, .site-foot > div { width: min(960px, 100% - 40px); margin-inline: auto; }
-.site-head > div { display: flex; align-items: center; gap: 28px; height: 60px; }
+.site-head > div { display: flex; align-items: center; gap: 14px; height: 60px; }
 .site-head .brand { color: var(--ink); }
 .site-head nav { display: flex; gap: 6px; margin-left: auto; }
 .site-head nav a { padding: 8px 10px; border-radius: 6px; color: var(--ink-2); font-size: 15px; font-weight: 500; text-decoration: none; }
 .site-head nav a:hover { background: var(--sunk); color: var(--ink); }
+.site .sign-in { color: var(--ink); font-size: 15px; text-decoration: none; }
 .theme-switch svg:last-child, [data-theme="light"] .theme-switch svg:first-child { display: none; }
 [data-theme="light"] .theme-switch svg:last-child { display: block; }
 
@@ -81,6 +82,7 @@
   .site-head > div, .site-page, .site-foot > div { width: calc(100% - 32px); }
   .site-head > div { gap: 8px; }
   .site-head nav { gap: 0; }
+  .wide-only { display: none; }
   .site-head nav a { padding: 12px 7px; font-size: 14px; }
   .tool { margin-inline: -6px; padding: 18px 16px; }
   .tool .big { font-size: 32px; }

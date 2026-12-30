@@ -30,7 +30,7 @@ You can also send me your CAMS statement PDF and I'll import it. I always ask be
 STRANGER = """Hi, I'm the Poonji bot. I send people a picture of how their mutual funds and ETFs did each evening, and answer questions about them.
 
 This chat isn't connected to a Poonji account yet. Open Poonji, choose the menu, then Evening summary, and use the link there."""
-OPEN = {"inline_keyboard": [[{"text": "Open Poonji", "url": "https://portfolio.architgupta.tech"}]]}
+OPEN = {"inline_keyboard": [[{"text": "Open Poonji", "url": "https://poonji.architgupta.tech"}]]}
 
 
 def exact(value):

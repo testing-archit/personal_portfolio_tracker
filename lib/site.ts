@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { APP_BY, APP_NAME } from "@/lib/brand";
 
-/** The public site: calculators and guides anyone can use. It shares this app but has its own address (proxy.ts). */
 export const SITE_HOST = "poonji.architgupta.tech";
 export const SITE_URL = `https://${SITE_HOST}`;
-export const APP_URL = "https://portfolio.architgupta.tech";
 export const CONTACT = "https://github.com/testing-archit/personal_portfolio_tracker/issues";
 
+/** The public pages: calculators and guides anyone can use, in app/(site). */
 export type Page = {
   path: string;
   kind: "home" | "calculator" | "guide" | "guides" | "info";

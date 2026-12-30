@@ -177,7 +177,7 @@ def send(now=None):
             push(token, phone, {"title": notice["title"], "body": notice["body"], "link": notice["link"], "tag": notice["key"], "unseen": notice["unseen"]})
         if notice["chat_id"] and not notice["key"].startswith("day:"):  # Telegram has its own evening summary.
             try:
-                p.telegram(token, "sendMessage", {"chat_id": notice["chat_id"], "text": f"{notice['title']}\n{notice['body']}", "reply_markup": {"inline_keyboard": [[{"text": "Open Poonji", "url": "https://portfolio.architgupta.tech" + notice["link"]}]]}})
+                p.telegram(token, "sendMessage", {"chat_id": notice["chat_id"], "text": f"{notice['title']}\n{notice['body']}", "reply_markup": {"inline_keyboard": [[{"text": "Open Poonji", "url": "https://poonji.architgupta.tech" + notice["link"]}]]}})
             except OSError as error:
                 print(f"Telegram notice: {type(error).__name__} {getattr(error, 'code', '')}")
     return len(waiting)

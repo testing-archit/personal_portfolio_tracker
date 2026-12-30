@@ -18,7 +18,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/testing-archit/folio
-  URL: https://portfolio.architgupta.tech
+  URL: https://poonji.architgupta.tech
 
 jobs:
   checks:
@@ -94,7 +94,7 @@ jobs:
         if: vars.LIVE_CHECK == 'true'
         run: |
           for i in $(seq 60); do
-            build=$(curl -fsS --max-time 8 --resolve "portfolio.architgupta.tech:443:34.14.150.148" "$URL/healthz") || build=unreachable
+            build=$(curl -fsS --max-time 8 --resolve "poonji.architgupta.tech:443:34.14.150.148" "$URL/healthz") || build=unreachable
             echo "$i: live is $build"
             [ "$build" = "$GITHUB_SHA" ] && exit 0
             sleep 10

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { ThemeSwitch } from "@/components/site/theme-switch";
 import { APP_BY, APP_NAME } from "@/lib/brand";
-import { APP_URL, pagesOf, SITE_URL } from "@/lib/site";
+import { pagesOf, SITE_URL } from "@/lib/site";
 import "@/app/globals.css";
 import "./site.css";
 
@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { template: `%s | ${APP_NAME}`, default: APP_NAME },
   applicationName: APP_NAME,
+  manifest: "/calculators.webmanifest",
   appleWebApp: { title: APP_NAME },
   robots: { index: true, follow: true, googleBot: { "max-image-preview": "large", "max-snippet": -1 } },
 };
@@ -33,14 +34,15 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <a className="skip" href="#main">Skip to the page</a>
         <header className="site-head"><div>
           <Link className="brand" href="/"><Logo /></Link>
-          <nav aria-label="Main"><Link href="/#calculators">Calculators</Link><Link href="/guides">Guides</Link><Link href="/portfolio-tracker">Tracker</Link></nav>
+          <nav aria-label="Main"><Link href="/#calculators">Calculators</Link><Link href="/guides">Guides</Link><Link className="wide-only" href="/portfolio-tracker">Tracker</Link></nav>
+          <Link className="quiet-button sign-in" href="/login" rel="nofollow" prefetch={false}>Sign in</Link>
           <ThemeSwitch />
         </div></header>
         <main id="main">{children}</main>
         <footer className="site-foot"><div>
           <section><h2>Calculators</h2><ul>{pagesOf("calculator").map((page) => <li key={page.path}><Link href={page.path}>{page.name}</Link></li>)}</ul></section>
           <section><h2>Guides</h2><ul>{pagesOf("guide").map((page) => <li key={page.path}><Link href={page.path}>{page.name}</Link></li>)}</ul></section>
-          <section><h2>{APP_NAME}</h2><ul>{pagesOf("info").map((page) => <li key={page.path}><Link href={page.path}>{page.name}</Link></li>)}<li><a href={APP_URL} rel="nofollow">Sign in to the tracker</a></li></ul></section>
+          <section><h2>{APP_NAME}</h2><ul>{pagesOf("info").map((page) => <li key={page.path}><Link href={page.path}>{page.name}</Link></li>)}<li><Link href="/login" rel="nofollow">Sign in to the tracker</Link></li></ul></section>
           <p>{APP_NAME} {APP_BY}. These pages explain how money works; they aren&apos;t investment or tax advice. Mutual fund investments are subject to market risks.</p>
         </div></footer>
       </body>

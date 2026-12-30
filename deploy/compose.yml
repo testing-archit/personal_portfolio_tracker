@@ -45,8 +45,8 @@ services:
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: "9999"
-      API_EXTERNAL_URL: https://portfolio.architgupta.tech
-      GOTRUE_SITE_URL: https://portfolio.architgupta.tech
+      API_EXTERNAL_URL: https://poonji.architgupta.tech
+      GOTRUE_SITE_URL: https://poonji.architgupta.tech
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${AUTH_DB_PASSWORD}@db:5432/postgres
       GOTRUE_DB_MAX_POOL_SIZE: "8"
@@ -58,9 +58,9 @@ services:
       GOTRUE_DISABLE_SIGNUP: "true" # Accounts are only created by the admin.
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_PASSKEY_ENABLED: "true" # Face ID and fingerprint sign-in.
-      GOTRUE_WEBAUTHN_RP_ID: portfolio.architgupta.tech
+      GOTRUE_WEBAUTHN_RP_ID: poonji.architgupta.tech
       GOTRUE_WEBAUTHN_RP_DISPLAY_NAME: Poonji
-      GOTRUE_WEBAUTHN_RP_ORIGINS: https://portfolio.architgupta.tech
+      GOTRUE_WEBAUTHN_RP_ORIGINS: https://poonji.architgupta.tech
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9999/health"]
       interval: 60s # Each check costs this small machine something.

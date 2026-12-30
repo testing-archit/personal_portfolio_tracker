@@ -10,7 +10,7 @@
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker&logoColor=white)
 ![PWA installable](https://img.shields.io/badge/PWA-installable-5a0fc8?logo=pwa&logoColor=white)
 
-Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual funds, ETFs and everything else you own, live at [portfolio.architgupta.tech](https://portfolio.architgupta.tech) (sign-in required). Its calculators and guides are open to everyone at [poonji.architgupta.tech](https://poonji.architgupta.tech).
+Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual funds, ETFs and everything else you own, live at [poonji.architgupta.tech](https://poonji.architgupta.tech). The tracker needs a login; the calculators and guides there are open to everyone.
 
 ## Features
 
@@ -48,9 +48,9 @@ Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual f
 | Server jobs | Python scripts run by cron, and the Telegram bot as a service |
 | Hosting | Docker Compose behind Caddy; only the app is reachable from outside |
 
-### The public site
+### The public pages
 
-One app answers at two addresses. `next.config.ts` turns every path on the public one into a page under `app/(site)/site`, so no private page can be opened there; CI checks this. The private app is in `app/(app)` and stays out of search engines.
+Public pages are in `app/(site)` and the private app is in `app/(app)`. At `/`, signed-in people see their holdings and everyone else the landing page. Every private page needs a login and asks search engines not to index it; `lib/places.ts` lists them, and CI checks this.
 
 - **Pages** are listed in `lib/site.ts`, which also makes their titles, descriptions, structured data, sharing pictures, `sitemap.xml` and `llms.txt`. Update `checked` only after checking a page's facts again.
 - **Caching**: pages are pre-made and renewed at most hourly (ISR). Their headers let a CDN keep them for the same time.
