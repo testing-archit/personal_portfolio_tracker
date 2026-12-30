@@ -4,27 +4,33 @@
 
 [![CI/CD](https://github.com/testing-archit/personal_portfolio_tracker/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/testing-archit/personal_portfolio_tracker/actions/workflows/ci-cd.yml)
 
-Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual funds and ETFs, live at [portfolio.architgupta.tech](https://portfolio.architgupta.tech) (sign-in required).
+Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual funds, ETFs and everything else you own, live at [portfolio.architgupta.tech](https://portfolio.architgupta.tech) (sign-in required).
 
 ## Features
 
-- Value over time against what you put in, with a Nifty 50 comparison and yearly return (XIRR)
-- Several purchases per holding, including monthly SIPs, each with its own units and NAV
-- A page for each fund: price history with your purchases marked, and returns over 1, 3 and 5 years
+**Your money**
+- Total, day change and gain over time, compared with the Nifty 50. The chart shows gain by default, so money you add never looks like profit
+- Several purchases per holding, sales, and monthly SIPs that add their own instalments
+- A page for each holding: price history with your purchases marked, returns, rolling returns, fund facts and rank in its category
 - Import of CAMS+KFintech statements, read in the browser so the PDF is never uploaded
-- Goals, with the monthly amount needed to reach each one
-- Optional evening summary on Telegram
-- Live market ticker with GIFT Nifty and India VIX
-- Works as an app from a phone's home screen
-- Each holding's trend, latest move, price range and long-term tax date
-- What made and lost money, and a day-by-day calendar
-- Add a fund by searching its name; no scheme codes needed
-- Fund facts (fee, managers, size, risk) and how each fund ranks in its category, from Kuvera
-- Official AMFI NAVs and NSE prices for ETFs, saved on the server so pages load without waiting for them
-- A what-if tool for changing your mix
-- Search, filters, sorting, CSV export and printable reports
-- Dark mode, privacy mode and a mobile layout
-- Separate accounts: Postgres row-level security lets each user see only their own holdings
+- Net worth with deposits, PPF, EPF, NPS, gold, property and loans, plus folios and nominees
+- Family sharing and view-only links
+
+**Understanding it**
+- Analysis in short sections: health check, the companies and sectors inside your funds, fund overlap, fees, a March 2020 replay and a fixed deposit comparison
+- Tax by fund: tax-free gains left this year, purchases worth holding a little longer, exit loads and a capital gains report
+- Goals, a SIP calendar, what-if, retirement and withdrawal calculators, and a target split
+- Weekly and yearly recaps, and side-by-side fund comparison
+
+**Markets**
+- Live prices for Indian and world indices, crude, metals and currencies, each with its own page and history
+- GIFT Nifty's chart, drawn from prices saved here every minute because NSE only publishes the latest one
+
+**Using it**
+- Installs from a phone's browser to the Home Screen, updates itself, opens offline with the last figures, and supports swiping between tabs and pulling to refresh
+- Face ID or fingerprint sign-in, phone notifications, price alerts, and a Telegram bot with an evening summary
+- Hindi labels, larger text, quiet mode, hidden amounts, and dark or light mode
+- Separate accounts: Postgres row-level security lets each user see only their own data and what's shared with them
 
 ## How it works
 
@@ -33,23 +39,39 @@ Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual f
 | App | Next.js 16, React 19, TypeScript 7, Node.js 26 |
 | Sign-in | Supabase Auth, self-hosted; public sign-up is off |
 | Data | Our own Postgres 19 on the server, through PostgREST. Nothing is stored with Supabase the company; only its open-source login server is used |
-| Prices | [AMFI](https://www.amfiindia.com) for NAVs, [mfapi.in](https://www.mfapi.in) for older history, Yahoo Finance for ETFs and the index |
+| Server jobs | Python scripts run by cron, and the Telegram bot as a service |
 | Hosting | Docker Compose behind Caddy; only the app is reachable from outside |
 
-Prices are fetched each time the dashboard loads. Funds publish one NAV per business day, usually late in the evening. Exact returns need the allotted units and purchase NAV from the fund statement. Until those are entered, units are estimated from the NAV on the purchase date and marked as estimates.
+### Where prices come from
+
+| What | Source |
+|---|---|
+| Fund NAVs | [AMFI](https://www.amfiindia.com), with older history from [mfapi.in](https://www.mfapi.in) |
+| ETFs, indices and currencies | Yahoo Finance |
+| Crude, gold, silver and the dollar index | CNBC and Yahoo Finance, whichever traded last, matched to the same futures contract. About 10 minutes late, except the dollar index |
+| Crude, gold and silver if both of those fail | [OilPriceAPI](https://www.oilpriceapi.com) (crude only), then [API Ninjas](https://api-ninjas.com) (last daily close). Both are optional and kept within their free limits |
+| GIFT Nifty | NSE |
+| Fund facts and ranks | Kuvera |
+| Companies inside each fund | Groww |
+| Inflation | World Bank |
+
+Fund NAVs are saved on the server, so pages don't wait for them. Funds publish one NAV per business day, usually late in the evening. Exact returns need the allotted units and purchase NAV from the fund statement. Until those are entered, units are estimated from the NAV on the purchase date and marked as estimates.
 
 ## Local setup
 
-1. Create a Supabase project and run both files in `database/migrations/` in its SQL editor.
+1. Create a Supabase project and run every file in `database/migrations/` in its SQL editor, in name order.
 2. In Authentication → Users, create a login. Turn off public sign-up.
 3. Copy `.env.example` to `.env.local` and add the project URL and publishable key.
 4. Run `npm install`, then `npm run dev`.
 
+Before pushing, run the same checks as CI: `npm run lint`, `npx tsc --noEmit`, `npm test` and `python3 -m unittest discover -s tests`.
+
 ## Deployment
 
-- **App changes deploy themselves.** [`ci-cd.yml`](.github/workflows/ci-cd.yml) lints and type-checks every push and pull request, then starts the whole stack from an empty database and tries signing in, adding a fund and reading another user's data. When `main` passes, it publishes the image and Watchtower on the server pulls it.
+- **App changes deploy themselves.** [`ci-cd.yml`](.github/workflows/ci-cd.yml) lints, type-checks and tests every push and pull request, then starts the whole stack from an empty database and tries signing in, adding a fund and reading another user's data. When `main` passes, it publishes the image and Watchtower on the server pulls it.
 - **Changes in `deploy/` or `database/migrations/` do not.** Run `./deploy/deploy.sh`. For a migration, run it before pushing the code that needs it.
-- **Prices** are fetched every 30 minutes through the evening by `deploy/prices.py` from cron, which then sends the Telegram summaries. `deploy/bot.py` (`folio-bot.service`) answers messages to the bot. Set `TELEGRAM_BOT_TOKEN` in `/srv/folio/.env` to turn those on.
+- **Prices** are fetched every 30 minutes through the evening by `deploy/prices.py` from cron, which then sends the Telegram summaries. `deploy/bot.py` (`folio-bot.service`) answers messages to the bot. `deploy/gift.py` saves GIFT Nifty every minute.
+- **Optional keys** go in `/srv/folio/.env`: `TELEGRAM_BOT_TOKEN` for the bot and summaries, `OILPRICE_API_KEY` and `NINJAS_API_KEY` for the backup prices.
 - **Backups** run nightly from cron (`deploy/backup.sh`), with a copy in Cloud Storage.
 - **The name "folio"** is still used inside the server (containers, `/srv/folio`, the image) from before the app was renamed.
-- **Secrets** are generated on the server and never committed.
+- **Secrets** live only on the server and are never committed.
