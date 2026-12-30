@@ -1,10 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { amcLogo } from "@/lib/amc";
-import { COIN, MARK } from "@/lib/brand";
 import { shortDate } from "@/lib/format";
+import { Brand, file, fonts } from "@/lib/picture";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +16,6 @@ type Card = {
 const INK = "#eceef2", SOFT = "#a3abba", UP = "#34d399", DOWN = "#ff6b70", RULE = "#262d38";
 const CHART = { width: 960, height: 250 };
 const tone = (up: boolean | null | undefined, plain = INK) => (up === true ? UP : up === false ? DOWN : plain);
-const file = (...path: string[]) => readFile(join(process.cwd(), ...path));
-
-// Onest has no rupee sign, so that one character comes from Inter.
-const fonts = Promise.all(([400, 700] as const).flatMap((weight) => ["Onest", "Rupee"].map(async (name) => ({ name, weight, style: "normal" as const, data: await file("assets/fonts", `${name}-${weight}.ttf`) }))));
-fonts.catch(() => {}); // Reported when a card is asked for.
 
 async function logoOf(fund: string) {
   const path = amcLogo(fund);
@@ -38,10 +31,6 @@ function Logo({ image, name }: { image: string | null; name: string }) {
     </div>
   );
 }
-
-const Brand = () => (
-  <svg width="64" height="64" viewBox="0 0 64 64" style={{ marginRight: 20 }}><rect width="64" height="64" rx="14.4" fill="#2450d3" /><path d={MARK} fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /><circle cx="32" cy="18" r="7" fill={COIN} /></svg>
-);
 
 /** Draws the Telegram bot's pictures. Only the server's own scripts can ask, proving it with the bot's token. */
 export async function POST(request: Request) {

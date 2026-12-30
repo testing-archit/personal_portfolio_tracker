@@ -10,13 +10,17 @@ import { Holdings } from "@/components/holdings";
 import { Mix } from "@/components/mix";
 import { Sips } from "@/components/sips";
 import { TabPanel } from "@/components/tabs";
+import { Today } from "@/components/today";
 import { Unavailable } from "@/components/unavailable";
 import { APP_NAME } from "@/lib/brand";
-import { daysBetween, indiaDate } from "@/lib/dates";
+import { addDays, daysBetween, indiaDate } from "@/lib/dates";
 import { friendlyDate, shortDate, signedInr, signedPercent } from "@/lib/format";
+import { milestones, onThisDay, periodMove, streak, whyItMoved } from "@/lib/insights";
 import { loadPortfolio } from "@/lib/load";
 import { NIFTY } from "@/lib/market";
 import { getDailyMovement, getNiftyComparison, getSeries, xirr } from "@/lib/portfolio";
+import { dueDates } from "@/lib/sips";
+import { longTermFrom } from "@/lib/tax";
 import { createClient } from "@/lib/supabase/server";
 import type { PricePoint } from "@/lib/types";
 
@@ -56,9 +60,17 @@ export default async function Dashboard() {
   const best = series.reduce((a, b) => (gainOf(b) > gainOf(a) ? b : a));
   const worst = series.reduce((a, b) => (gainOf(b) < gainOf(a) ? b : a));
 
+  const quiet = !!portfolio.settings.quiet;
+  const week = periodMove(movements, addDays(series.at(-1)!.date, -7));
   const undated = holdings.filter((holding) => !holding.firstDate);
   const dated = holdings.filter((holding) => holding.firstDate);
   const today = indiaDate();
+  const hour = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit" }));
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const waiting = holdings.flatMap((holding) => holding.purchases.flatMap((purchase) => { const on = purchase.date && purchase.value > purchase.amount ? longTermFrom(holding, purchase.date) : null; return on && on > today ? [{ name: holding.short_name, id: holding.id, days: daysBetween(today, on) }] : []; }));
+  const soon = waiting.sort((a, b) => a.days - b.days)[0] ?? null;
+  const due = sips.filter((sip) => !sip.paused).flatMap((sip) => dueDates(sip, addDays(today, -1), addDays(today, 40)).slice(0, 1).map((item) => ({ ...item, name: sip.short_name, tomorrow: daysBetween(today, item.date) <= 1 })));
+  const nextSip = due.sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
   const yearly = xirr(all.filter((holding) => holding.firstDate).flatMap((holding) => holding.flows), dated.reduce((sum, item) => sum + item.currentValue, 0), today);
   const months = Math.floor(daysBetween(start, today) / 30.44);
   const fundDate = holdings.filter((item) => item.instrumentType === "mutual_fund").flatMap((item) => item.priceDate ?? []).sort().at(-1);
@@ -68,13 +80,14 @@ export default async function Dashboard() {
       <Header portfolio={{ ...portfolio, holdings }} />
       <div className="wrap">
         <TabPanel id="holdings">
+          <Today greeting={greeting} quiet={quiet} why={whyItMoved(holdings)} soon={soon} sip={nextSip} marks={milestones(series, start, today)} months={streak(all, today)} past={onThisDay(series, today)} now={current} yearly={today.slice(5, 7) === "12" || today.slice(5, 7) === "01"} />
           <Hero series={series} nifty={nifty} current={current} invested={invested}>
             <dl className="hero-stats">
-              {latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={latest.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}
+              {quiet ? (week ? <div><dt>This week</dt><dd className={week.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(week.amount)}</span><small>{signedPercent(week.percent)}</small></dd></div> : null) : latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={latest.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}
               {niftyPercent !== null ? <div><dt>Against Nifty 50</dt><dd className={overall >= niftyPercent ? "up" : "down"}>{Math.abs(overall - niftyPercent).toFixed(1)}% {overall >= niftyPercent ? "ahead" : "behind"}</dd></div> : null}
             </dl>
           </Hero>
-          <Holdings holdings={holdings} />
+          <Holdings holdings={holdings} quiet={quiet} />
           <div className="pair"><Heatmap holdings={holdings} /><Allocation holdings={holdings} current={current} /></div>
         </TabPanel>
         <TabPanel id="analysis">

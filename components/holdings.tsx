@@ -22,7 +22,7 @@ const COLUMNS = {
 };
 type Column = keyof typeof COLUMNS;
 
-export function Holdings({ holdings }: { holdings: Holding[] }) {
+export function Holdings({ holdings, quiet }: { holdings: Holding[]; quiet?: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -51,7 +51,7 @@ export function Holdings({ holdings }: { holdings: Holding[] }) {
         </div>
       </div>
       <table>
-        <thead><tr>{heading("name")}<th className="c-trend">Trend</th>{heading("average")}{heading("price")}{heading("move")}{heading("invested")}{heading("value")}{heading("return")}<th><span className="sr-only">Open</span></th></tr></thead>
+        <thead><tr>{heading("name")}<th className="c-trend">Trend</th>{heading("average")}{heading("price")}{quiet ? null : heading("move")}{heading("invested")}{heading("value")}{heading("return")}<th><span className="sr-only">Open</span></th></tr></thead>
         <tbody>
           {visible.map((holding, i) => {
             const tone = holding.gain >= 0 ? "up" : "down";
@@ -62,7 +62,7 @@ export function Holdings({ holdings }: { holdings: Holding[] }) {
                 <td className="c-trend"><Sparkline trend={holding.trend} base={holding.averagePrice} /></td>
                 <td className="c-price">{holding.averagePrice ? inrExact.format(holding.averagePrice) : "Unknown"}</td>
                 <td className="c-price">{holding.price ? inrExact.format(holding.price) : "Unknown"}<small>{holding.priceDate ? shortDate(holding.priceDate) : ""}</small></td>
-                <td className="c-move">{move ? <><span className={move.amount >= 0 ? "up" : "down"}>{signedPercent(move.percent)}</span><small>{daysBetween(move.since, move.date) > 5 ? `since ${shortDate(move.since)}` : <span className="money">{signedInr(move.amount)}</span>}</small></> : "None yet"}</td>
+                {quiet ? null : <td className="c-move">{move ? <><span className={move.amount >= 0 ? "up" : "down"}>{signedPercent(move.percent)}</span><small>{daysBetween(move.since, move.date) > 5 ? `since ${shortDate(move.since)}` : <span className="money">{signedInr(move.amount)}</span>}</small></> : "None yet"}</td>}
                 <td className="c-invested money">{inr.format(holding.invested_amount)}</td>
                 <td><strong className="money">{inr.format(holding.currentValue)}</strong><small className={`m-return ${tone}`}>{signedPercent(holding.gainPercent)}</small></td>
                 <td className={`c-return ${tone}`}><span className="money">{signedInr(holding.gain)}</span><small className={tone}>{signedPercent(holding.gainPercent)}</small></td>

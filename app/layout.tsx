@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Opening, startOpening } from "@/components/opening";
 import { ToastProvider } from "@/components/toast";
+import { Worker } from "@/components/worker";
 import { APP_BY, APP_NAME } from "@/lib/brand";
 import "./globals.css";
 
@@ -23,12 +24,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#1c2027" };
 
 // Dark unless the person has chosen light; runs before the first paint so it never flashes.
-const applyTheme = 'try{if(localStorage.getItem("folio-theme")==="light")document.documentElement.dataset.theme="light"}catch{}';
+const applyTheme = 'try{if(localStorage.getItem("folio-theme")==="light")document.documentElement.dataset.theme="light";if(localStorage.getItem("folio-large")==="1")document.documentElement.dataset.large=""}catch{}';
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html data-theme="dark" lang="en-IN" className={font.variable} suppressHydrationWarning>
-      <body><script dangerouslySetInnerHTML={{ __html: applyTheme + ";" + startOpening }} /><Opening /><ToastProvider>{children}</ToastProvider></body>
+      <body><script dangerouslySetInnerHTML={{ __html: applyTheme + ";" + startOpening }} /><Opening /><Worker /><ToastProvider>{children}</ToastProvider></body>
     </html>
   );
 }

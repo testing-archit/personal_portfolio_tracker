@@ -8,7 +8,7 @@ const level = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximum
 /** The sign-in page's other half: real prices, or nothing when the source is down. */
 export async function Markets() {
   const { quotes, nifty } = await loadMarkets();
-  if (nifty.length < 2) return quotes.length ? <section className="markets" aria-label="Markets today"><LiveQuotes initial={quotes} list /></section> : null;
+  if (nifty.length < 2) return quotes.length ? <section className="markets" aria-label="Markets today"><LiveQuotes initial={quotes} /></section> : null;
   const prices = nifty.map((point) => point.price);
   const low = Math.min(...prices);
   const spread = Math.max(...prices) - low || 1;
@@ -30,7 +30,7 @@ export async function Markets() {
           <path className="line" d={line} vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
-      <LiveQuotes initial={quotes.filter((quote) => quote.name !== "Nifty 50")} list />
+      <LiveQuotes initial={quotes} />
     </section>
   );
 }

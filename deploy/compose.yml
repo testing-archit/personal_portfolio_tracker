@@ -19,6 +19,8 @@ services:
       SUPABASE_URL: http://folio-gateway:8000
       SUPABASE_ANON_KEY: ${ANON_KEY}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-} # Optional: turns on the evening summary.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-} # Phone notifications; made by init-env.sh.
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     labels: { com.centurylinklabs.watchtower.enable: "true" } # Pulls each new release.
     depends_on: [folio-gateway]
     healthcheck:

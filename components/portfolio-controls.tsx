@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Bell, Download, Eye, EyeOff, FileUp, LogOut, Moon, MoreVertical, Printer, RefreshCw, Sun } from "lucide-react";
+import { Bell, Download, Eye, EyeOff, FileUp, LogOut, Moon, MoreVertical, Printer, RefreshCw, Settings as Gear, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { logout } from "@/app/actions";
 import { ImportStatement } from "@/components/import-statement";
+import { Settings } from "@/components/settings";
 import { TelegramSummary } from "@/components/telegram-summary";
+import { forgetPages } from "@/components/worker";
 import { download } from "@/lib/download";
-import type { Holding } from "@/lib/types";
+import type { Holding, Settings as Choices } from "@/lib/types";
 
 function exportCsv(holdings: Holding[]) {
   const header = ["Holding", "Type", "Category", "AMFI code or symbol", "Bought", "Units", "Price paid", "Invested", "Latest price", "Price date", "Current value", "Gain", "Return %"];
@@ -15,13 +17,13 @@ function exportCsv(holdings: Holding[]) {
   download(`poonji-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
 }
 
-type Props = { holdings: Holding[]; telegram: "unavailable" | "off" | "on" };
+type Props = { holdings: Holding[]; telegram: "unavailable" | "off" | "on"; settings: Choices; pushKey: string | null };
 
-export function PortfolioControls({ holdings, telegram }: Props) {
+export function PortfolioControls({ holdings, telegram, settings, pushKey }: Props) {
   const router = useRouter();
   const menu = useRef<HTMLDivElement>(null);
   const [privateMode, setPrivateMode] = useState(false);
-  const [dialog, setDialog] = useState<"import" | "telegram" | null>(null);
+  const [dialog, setDialog] = useState<"import" | "telegram" | "settings" | null>(null);
   const [refreshing, startRefresh] = useTransition();
 
   useEffect(() => {
@@ -56,17 +58,19 @@ export function PortfolioControls({ holdings, telegram }: Props) {
   return (
     <>
       <button className="icon-button" aria-pressed={privateMode} onClick={togglePrivacy} aria-label={privateMode ? "Show amounts" : "Hide amounts"} title={privateMode ? "Show amounts" : "Hide amounts"}>{privateMode ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-      <button className="icon-button" onClick={() => startRefresh(() => router.refresh())} aria-label="Refresh prices" title="Refresh prices"><RefreshCw className={refreshing ? "spin" : ""} size={18} /></button>
       <button className="icon-button" onClick={toggleTheme} aria-label="Switch between light and dark" title="Light or dark"><Sun className="in-dark" size={18} /><Moon className="in-light" size={18} /></button>
       <button className="icon-button" popoverTarget="more-menu" aria-label="More" title="More"><MoreVertical size={18} /></button>
       <div id="more-menu" className="menu" popover="auto" ref={menu}>
+        <button onClick={() => startRefresh(() => router.refresh())}><RefreshCw className={refreshing ? "spin" : ""} size={16} />Refresh prices</button>
         <button onClick={choose(() => setDialog("import"))}><FileUp size={16} />Import statement</button>
         {holdings.length ? <button onClick={choose(() => exportCsv(holdings))}><Download size={16} />Export to CSV</button> : null}
         {holdings.length ? <button onClick={choose(() => setTimeout(() => window.print(), 50))}><Printer size={16} />Print or save as PDF</button> : null}
         {telegram !== "unavailable" ? <button onClick={choose(() => setDialog("telegram"))}><Bell size={16} />Evening summary{telegram === "on" ? " (on)" : ""}</button> : null}
-        <form action={logout}><button><LogOut size={16} />Sign out</button></form>
+        <button onClick={choose(() => setDialog("settings"))}><Gear size={16} />Settings</button>
+        <form action={logout} onSubmit={forgetPages}><button><LogOut size={16} />Sign out</button></form>
       </div>
       {dialog === "import" ? <ImportStatement onClose={() => setDialog(null)} /> : null}
+      {dialog === "settings" ? <Settings settings={settings} publicKey={pushKey} onClose={() => setDialog(null)} /> : null}
       {dialog === "telegram" ? <TelegramSummary on={telegram === "on"} onClose={() => setDialog(null)} /> : null}
     </>
   );

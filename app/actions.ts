@@ -7,6 +7,7 @@ import { addMonths, indiaDate } from "@/lib/dates";
 import { loadPortfolio } from "@/lib/load";
 import { guessCategory, shortName } from "@/lib/fund-names";
 import { amfiSchemes } from "@/lib/market";
+import { pushHost } from "@/lib/push";
 import { createClient } from "@/lib/supabase/server";
 import { buildHoldings } from "@/lib/portfolio";
 import type { Etf, Fund, Kind, Sale, Settings } from "@/lib/types";
@@ -177,6 +178,25 @@ export async function updateSip(form: FormData): Promise<Result> {
   if (end && !isDate(end)) return { ok: false, message: "Check the end date." };
   const { error } = await supabase.from("sips").update({ amount, step_up: step, end_date: end || null }).eq("id", text(form, "id"));
   return error ? failed("updateSip", error) : saved("SIP saved");
+}
+
+export async function markSeen(): Promise<void> {
+  const { supabase } = await session();
+  const { error } = await supabase.from("notices").update({ seen_at: new Date().toISOString() }).is("seen_at", null);
+  if (error) console.error(`markSeen: ${error.message}`);
+}
+
+export async function savePush(endpoint: string, keys: { p256dh: string; auth: string }): Promise<Result> {
+  const { supabase, userId } = await session();
+  if (!pushHost(endpoint) || !/^[\w-]{60,120}$/.test(keys.p256dh) || !/^[\w-]{16,40}$/.test(keys.auth)) return { ok: false, message: "This browser's notifications aren't supported yet." };
+  const { error } = await supabase.from("push_subscriptions").upsert({ endpoint, user_id: userId, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+  return error ? failed("savePush", error) : { ok: true, message: "Notifications are on for this device" };
+}
+
+export async function stopPush(endpoint: string): Promise<Result> {
+  const { supabase } = await session();
+  const { error } = await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  return error ? failed("stopPush", error) : { ok: true, message: "Notifications are off for this device" };
 }
 
 /** Merges into the person's settings. */

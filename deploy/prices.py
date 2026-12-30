@@ -216,6 +216,40 @@ def groww(name, isins):
     return {}, None
 
 
+def standing(funds, code, years):
+    """(place, out of how many) by return over some years, or None."""
+    own = next((f[years] for f in funds if f["code"] == code), None)
+    values = [f[years] for f in funds if f[years] is not None]
+    return (sum(v > own for v in values) + 1, len(values)) if own is not None and len(values) >= 5 else None
+
+
+def changes(old, new):
+    """What a holder would want to know: [(field, before, after)]."""
+    found = []
+    if old.get("managers") and new.get("managers") and set(old["managers"]) != set(new["managers"]):
+        found.append(("managers", ", ".join(old["managers"]), ", ".join(new["managers"])))
+    if old.get("fee") and new.get("fee") and abs(old["fee"] - new["fee"]) >= 0.05:
+        found.append(("fee", f"{old['fee']}%", f"{new['fee']}%"))
+    if old.get("risk") and new.get("risk") and old["risk"].lower() != new["risk"].lower():
+        found.append(("risk", old["risk"], new["risk"]))
+    return found
+
+
+def note_changes(fresh, ready):
+    """Keeps what changed in each fund, and its place in its category once a day."""
+    if not fresh:
+        return
+    old = {r["key"]: r["data"] for r in rows("select key, data from public.fund_details where key like 'mf:%'")}
+    events = [(key, field, before, after) for key, data in fresh.items() for field, before, after in changes(old.get(key) or {}, data)]
+    ranks = [(key, years, *place) for key, data in fresh.items() for years in ("1", "3", "5")
+             if (place := standing((ready.get(f"category:{data['category']}") or {}).get("funds", []), data["source"], years))]
+    clean = lambda text: str(text).replace("\\", " ").replace("\t", " ").replace("\n", " ")[:300]
+    sql("begin; create temp table seen (i text, d date, f text, b text, a text) on commit drop; create temp table placed (i text, d date, y int, p int, o int) on commit drop;\n"
+        "copy seen from stdin;\n" + "".join(f"{key}\t{TODAY}\t{field}\t{clean(before)}\t{clean(after)}\n" for key, field, before, after in events) + "\\.\n"
+        "copy placed from stdin;\n" + "".join(f"{key}\t{TODAY}\t{years}\t{place}\t{of}\n" for key, years, place, of in ranks) + "\\.\n"
+        "insert into public.fund_events select * from seen on conflict do nothing; insert into public.fund_ranks select * from placed on conflict do nothing; commit;")
+
+
 def update_details(only_new=False):
     held = rows("select distinct on (f.scheme_code) f.scheme_code code, f.name, d.updated_at > now() - interval '20 hours' fresh from public.funds f "
                 "left join public.fund_details d on d.key = 'mf:' || f.scheme_code order by f.scheme_code")
@@ -249,6 +283,7 @@ def update_details(only_new=False):
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda fund: attempt(f"details {fund['code']}", lambda: look_up(fund)), due))
     if ready:
+        note_changes({key: data for key, data in ready.items() if key.startswith("mf:") and data}, ready)
         lines = "".join(f"{key}\t{json.dumps(data)}\n".replace("\\", "\\\\") for key, data in ready.items())
         sql("begin; create temp table fresh (key text, data jsonb) on commit drop;\n"
             f"copy fresh from stdin;\n{lines}\\.\n"
@@ -380,8 +415,8 @@ def after_sales(lots, sales, prices):
 
 def load_person(user):
     """(purchases, saved prices) for one user. `user` is a UUID from our own tables, never from a message."""
-    lots = rows(f"""select 'mf:' || scheme_code instrument, short_name as name, purchase_date as date, invested_amount amount, units, purchase_nav price from public.funds where user_id = '{user}'
-        union all select 'etf:' || symbol, short_name, purchase_date, invested_amount, quantity, avg_price from public.etfs where user_id = '{user}'""")
+    lots = rows(f"""select 'mf:' || scheme_code instrument, short_name as name, purchase_date as date, invested_amount amount, units, purchase_nav price, category from public.funds where user_id = '{user}'
+        union all select 'etf:' || symbol, short_name, purchase_date, invested_amount, quantity, avg_price, category from public.etfs where user_id = '{user}'""")
     prices = {}
     for r in rows(f"""select instrument, date, price from public.prices where instrument in (select 'mf:' || scheme_code from public.funds where user_id = '{user}'
         union select 'etf:' || symbol from public.etfs where user_id = '{user}' union select '{NIFTY}') order by date""") if lots else []:
@@ -398,13 +433,15 @@ MENU = {"inline_keyboard": [[{"text": "Holdings", "callback_data": "holdings"}, 
 
 def send_summaries():
     token = bot_token()
-    people = rows("select user_id, chat_id, last_sent from public.telegram_links where chat_id is not null") if token else []
+    people = rows("select user_id, chat_id, last_sent, coalesce((select data->>'quiet' from public.settings s where s.user_id = l.user_id), 'false') = 'true' quiet from public.telegram_links l where chat_id is not null") if token else []
     sent = 0
     for person in people:
         user = person["user_id"]
         ready = summary(*load_person(user))
         if not ready or (person["last_sent"] and ready[0].isoformat() <= person["last_sent"]):
             continue
+        if person["quiet"] and person["last_sent"] and (ready[0] - date.fromisoformat(person["last_sent"])).days < 7:
+            continue  # Quiet mode: one a week.
         picture = draw(token, ready[2])
         try:
             # The caption is what shows in the notification and what a screen reader reads.
@@ -420,11 +457,15 @@ def send_summaries():
 
 if __name__ == "__main__":
     only_new = sys.argv[1:] == ["new"]
-    if only_new and not rows("select 1 from public.funds f where not exists (select 1 from public.fund_details d where d.key = 'mf:' || f.scheme_code) limit 1"):
+    if only_new and not rows("select 1 from public.funds f where not exists (select 1 from public.fund_details d where d.key = 'mf:' || f.scheme_code) union select 1 from public.etfs e where not exists (select 1 from public.prices p where p.instrument = 'etf:' || e.symbol) limit 1"):
         sys.exit()
     count = update_prices()
     instalments_added = attempt("SIP instalments", add_instalments) or 0
     details = attempt("fund details", lambda: update_details(only_new)) or 0
     messages = 0 if only_new else send_summaries()
-    print(f"{datetime.now(IST):%F %T} {'PARTLY FAILED' if attempt.failed else 'ok'} {count} prices checked, {details} details saved, {instalments_added} instalments added, {messages} summaries sent")
+    sys.modules["prices"] = sys.modules["__main__"]
+    import notices
+    attempt("notices", notices.collect)
+    told = attempt("sending notices", notices.send) or 0
+    print(f"{datetime.now(IST):%F %T} {'PARTLY FAILED' if attempt.failed else 'ok'} {count} prices checked, {details} details saved, {instalments_added} instalments added, {messages} summaries and {told} notices sent")
     sys.exit(attempt.failed)

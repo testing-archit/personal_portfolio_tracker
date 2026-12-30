@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AddHolding } from "@/components/add-holding";
+import { Inbox } from "@/components/inbox";
 import { LiveQuotes } from "@/components/live-quotes";
 import { PortfolioControls } from "@/components/portfolio-controls";
 import { Brand, TabNav, type Place } from "@/components/tabs";
@@ -11,12 +12,12 @@ async function Ticker() {
   return <LiveQuotes initial={quotes} />;
 }
 
-export function Header({ portfolio, away }: { portfolio: Pick<Portfolio, "holdings" | "telegram">; away?: Place }) {
+export function Header({ portfolio, away }: { portfolio: Pick<Portfolio, "holdings" | "telegram" | "settings" | "notices" | "pushKey">; away?: Place }) {
   return (
     <><header className="topbar"><div className="bar">
       <Brand away={away} />
       {portfolio.holdings.length ? <TabNav away={away} /> : null}
-      <div className="actions"><PortfolioControls {...portfolio} />{portfolio.holdings.length ? <AddHolding /> : null}</div>
+      <div className="actions"><Inbox notices={portfolio.notices} /><PortfolioControls holdings={portfolio.holdings} telegram={portfolio.telegram} settings={portfolio.settings} pushKey={portfolio.pushKey} />{portfolio.holdings.length ? <AddHolding /> : null}</div>
     </div></header>
     <Suspense fallback={<div className="ticker" />}><Ticker /></Suspense></>
   );

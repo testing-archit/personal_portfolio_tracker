@@ -141,9 +141,9 @@ async function fromNse(): Promise<Quote> {
 export async function loadMarkets(patience = 1500): Promise<{ quotes: Quote[]; nifty: PricePoint[] }> {
   const late = new Promise<undefined>((done) => setTimeout(done, patience));
   const soon = async <T,>({ now, next }: { now: T | undefined; next: Promise<T | undefined> }) => now ?? (await Promise.race([next, late]));
-  const year = (instrument: string) => soon(remember(`Yahoo ${instrument} 1y`, 60_000, () => fromYahoo(instrument, "1y")));
+  const year = (instrument: string) => soon(remember(`Yahoo ${instrument} 1y`, 20_000, () => fromYahoo(instrument, "1y")));
   const listed = [["Nifty 50", NIFTY], ["India VIX", "index:INDIAVIX"], ["Sensex", "index:SENSEX"], ["Bank Nifty", "index:BANKNIFTY"], ["US dollar", "fx:USDINR"]] as const;
-  const [gift, ...histories] = await Promise.all([soon(remember("NSE GIFT Nifty", 30_000, fromNse)), ...listed.map(([, instrument]) => year(instrument))]);
+  const [gift, ...histories] = await Promise.all([soon(remember("NSE GIFT Nifty", 20_000, fromNse)), ...listed.map(([, instrument]) => year(instrument))]);
   const quotes = listed.flatMap(([name, instrument], i): Quote[] => {
     const [before, last] = (histories[i] ?? []).slice(-2);
     return last ? [{ name, price: last.price, change: (last.price / before.price - 1) * 100, prefix: instrument.startsWith("fx:") ? "₹" : undefined }] : [];

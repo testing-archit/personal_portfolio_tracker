@@ -25,7 +25,7 @@ export async function loadPortfolio(supabase: SupabaseClient) {
     supabase.from("sips").select("*").order("created_at"),
     supabase.from("settings").select("data").maybeSingle(),
     supabase.from("telegram_links").select("chat_id").maybeSingle(),
-    supabase.from("notices").select("id,title,body,link,created_at,seen_at").order("created_at", { ascending: false }).limit(20),
+    supabase.from("notices").select("id,title,body,link,created_at,seen_at").not("key", "like", "day:%").order("created_at", { ascending: false }).limit(20),
   ]);
   // A failed query must never look like an empty portfolio: that would invite adding
   // everything again on top of data that is still there.
@@ -40,6 +40,7 @@ export async function loadPortfolio(supabase: SupabaseClient) {
     sips: (sips.data ?? []) as Sip[],
     settings: (settings.data?.data ?? {}) as Settings,
     notices: (notices.data ?? []) as Notice[],
+    pushKey: process.env.VAPID_PUBLIC_KEY || null,
     telegram: (!process.env.TELEGRAM_BOT_TOKEN ? "unavailable" : link.data?.chat_id ? "on" : "off") as "unavailable" | "off" | "on",
   };
 }
