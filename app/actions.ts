@@ -196,21 +196,12 @@ export async function startTelegram(): Promise<{ link: string } | null> {
   }
 }
 
+/** The bot itself (deploy/bot.py) saves the chat when Start is pressed; this only checks that it has. */
 export async function finishTelegram(): Promise<Result> {
   const { supabase, userId } = await session();
-  try {
-    const { data: link } = await supabase.from("telegram_links").select("code").eq("user_id", userId).maybeSingle();
-    const updates = await telegram<{ message?: { text?: string; chat: { id: number; type: string } } }[]>("getUpdates");
-    const chat = link && updates.findLast((update) => update.message?.text === `/start ${link.code}` && update.message.chat.type === "private")?.message?.chat;
-    if (!chat) return { ok: false, message: "Telegram hasn't passed on your Start yet. Press Start in the chat, then try again." };
-    const { error } = await supabase.from("telegram_links").update({ chat_id: chat.id }).eq("user_id", userId);
-    if (error) return failed("finishTelegram", error);
-    await telegram("sendMessage", { chat_id: chat.id, text: "Connected. You'll get a short summary here once each day's NAVs are in." });
-    return saved("Evening summary is on");
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : "finishTelegram failed");
-    return { ok: false, message: "Telegram isn't answering. Try again in a minute." };
-  }
+  const { data, error } = await supabase.from("telegram_links").select("chat_id").eq("user_id", userId).maybeSingle();
+  if (error) return failed("finishTelegram", error);
+  return data?.chat_id ? saved("Telegram is connected") : { ok: false, message: "Telegram hasn't passed on your Start yet. Press Start in the chat, then try again." };
 }
 
 export async function stopTelegram(): Promise<Result> {

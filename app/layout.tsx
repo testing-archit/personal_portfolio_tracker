@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Onest } from "next/font/google";
+import localFont from "next/font/local";
 import { ToastProvider } from "@/components/toast";
 import "./globals.css";
 
-const font = Onest({ variable: "--font-text", subsets: ["latin", "latin-ext"] });
+// Kept in the repo so a build downloads nothing.
+const font = localFont({ src: "../assets/fonts/Onest-latin.woff2", variable: "--font-text", weight: "100 900" });
 
 export const metadata: Metadata = {
   title: "Folio — Mutual Fund Tracker",

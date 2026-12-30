@@ -13,7 +13,7 @@ export function TelegramSummary({ on, onClose }: { on: boolean; onClose: () => v
   }, [on]);
   return (
     <Dialog title="Evening summary" onClose={onClose}>
-      <p className="hint">Once each day&apos;s NAVs are in, Telegram sends you your total, the day&apos;s change and how each holding moved. Those figures pass through Telegram.</p>
+      <p className="hint">Once each day&apos;s NAVs are in, Telegram sends you your total, the day&apos;s change and how each holding moved. You can also ask the bot about your holdings any time. Those figures pass through Telegram.</p>
       {on ? <div className="form-actions"><button className="quiet-button" onClick={onClose}>Close</button><button className="button danger" disabled={pending} onClick={() => run(stopTelegram, onClose)}>Turn off</button></div>
         : link === null ? <p className="form-error" role="alert">Telegram isn&apos;t answering. Close this and try again in a minute.</p>
         : <>

@@ -5,7 +5,7 @@ Saves daily prices and fund facts for everything held in Folio, then sends the T
 who asked for it, once all their funds have a new NAV. Safe to run at any time, repeatedly.
 With the argument "new" it only fills in funds added since the last run.
 """
-import json, re, subprocess, sys, time, urllib.parse, urllib.request
+import json, re, subprocess, sys, time, urllib.parse, urllib.request, uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
@@ -15,7 +15,7 @@ NIFTY = "index:NIFTY50"
 
 
 def sql(script):
-    run = subprocess.run(["docker", "compose", "exec", "-T", "db", "psql", "-v", "ON_ERROR_STOP=1", "-qAt", "-U", "postgres"],
+    run = subprocess.run(["docker", "exec", "-i", "folio-db-1", "psql", "-v", "ON_ERROR_STOP=1", "-qAt", "-U", "postgres"],
                          input=script, text=True, capture_output=True, cwd="/srv/folio", timeout=60)
     if run.returncode:
         raise RuntimeError(run.stderr.strip()[:500])
@@ -200,59 +200,126 @@ def percent(value):
     return f"{'+' if value >= 0 else '−'}{abs(value):.2f}%"
 
 
-def summary(lots, prices):
-    """(NAV date, message) for one person, or None when their funds have nothing to report."""
-    def on(instrument, when):
-        return next((p for d, p in reversed(prices.get(instrument, [])) if d <= when), None)
+def day(d):
+    return f"{d.day} {d:%b}"
+
+
+def price_on(points, when):
+    return next((p for d, p in reversed(points or []) if d <= when), None)
+
+
+def units_of(lot, prices):
+    paid = lot["price"]
+    if not lot["units"] and not paid:
+        paid = next((p for d, p in prices.get(lot["instrument"], []) if d.isoformat() >= lot["date"]), None)
+    return lot["units"] or (lot["amount"] / paid if paid else None)
+
+
+def thin(points, most=160):
+    step = max(1, -(-len(points) // most))
+    return [p for i, p in enumerate(points) if (len(points) - 1 - i) % step == 0]
+
+
+def summary(lots, prices, days=31):
+    """(NAV date, message, picture) for one person, or None when their funds have nothing to report.
+    `days` is how far back the chart goes; None means since the first purchase."""
     funds = {l["instrument"] for l in lots if l["instrument"].startswith("mf:")} or {l["instrument"] for l in lots}
-    if not all(len(prices.get(i, [])) > 1 for i in funds):
+    if not funds or not all(len(prices.get(i, [])) > 1 for i in funds):
         return None
     latest = min(prices[i][-1][0] for i in funds)  # The day every fund has a NAV for.
     before = max(d for i in funds for d, _ in prices[i] if d < latest)
-    value = invested = change = base = 0
-    moves = {}
+    lots = [dict(l, units=units_of(l, prices)) for l in lots if not l["date"] or l["date"] <= latest.isoformat()]
+    if not lots:
+        return None
+    first = min((l["date"] for l in lots if l["date"]), default=before.isoformat())
+    start = max(first, (latest - timedelta(days=days)).isoformat()) if days else first
+
+    def worth(lot, when):
+        price = price_on(prices.get(lot["instrument"]), when)
+        return price * lot["units"] if price and lot["units"] else lot["amount"]
+
+    dates = thin(sorted({d for i in funds for d, _ in prices[i] if start <= d.isoformat() <= latest.isoformat()}))
+    trend = [{"date": d.isoformat(), "value": sum(worth(l, d) for l in lots if not l["date"] or l["date"] <= d.isoformat())} for d in dates]
+    value, invested = sum(worth(l, latest) for l in lots), sum(l["amount"] for l in lots)
+    change = base = 0
+    moves, held = {}, {}
     for lot in lots:
-        if lot["date"] and lot["date"] > latest.isoformat():
-            continue
-        paid = lot["price"]
-        if not lot["units"] and not paid:
-            paid = next((p for d, p in prices.get(lot["instrument"], []) if d.isoformat() >= lot["date"]), None)
-        units = lot["units"] or (lot["amount"] / paid if paid else None)
-        now, then = on(lot["instrument"], latest), on(lot["instrument"], before)
-        invested += lot["amount"]
-        value += now * units if now and units else lot["amount"]
-        if now and then and units and (not lot["date"] or lot["date"] <= before.isoformat()):
-            change += (now - then) * units
-            base += then * units
+        now, then = price_on(prices.get(lot["instrument"]), latest), price_on(prices.get(lot["instrument"]), before)
+        held[lot["name"]] = held.get(lot["name"], 0) + worth(lot, latest)
+        if now and then and lot["units"] and (not lot["date"] or lot["date"] <= before.isoformat()):
+            change += (now - then) * lot["units"]
+            base += then * lot["units"]
             moves[lot["name"]] = (now / then - 1) * 100
     if not base:
         return None
-    text = [f"Folio, {latest.day} {latest:%b}", f"{rupees(value)}  {rupees(change, True)} ({percent(change / base * 100)}) since {before.day} {before:%b}",
-            f"Total return {rupees(value - invested, True)} ({percent((value / invested - 1) * 100)})", ""]
+    gain, gained = value - invested, (value / invested - 1) * 100
+    moved = f"{rupees(change, True)} ({percent(change / base * 100)})"
+    text = [f"Folio, {day(latest)}", f"{rupees(value)}  {moved} since {day(before)}", f"Total return {rupees(gain, True)} ({percent(gained)})", ""]
     text += [f"{name}  {percent(move)}" for name, move in sorted(moves.items(), key=lambda m: -m[1])]
-    return latest, "\n".join(text)
+    facts = [{"label": "Total return", "text": f"{rupees(gain, True)}  {percent(gained)}", "up": gain >= 0}, {"label": "Invested", "text": rupees(invested)}]
+    index, index_before = price_on(prices.get(NIFTY), latest), price_on(prices.get(NIFTY), before)
+    if index and index_before:
+        facts.append({"label": "Nifty 50", "text": percent((index / index_before - 1) * 100), "up": index >= index_before})
+    card = {"title": "Folio", "date": f"{day(latest)} {latest.year}", "big": rupees(value), "pill": {"text": f"{rupees(change, True)}  {percent(change / base * 100)}", "up": change >= 0},
+            "note": f"since {day(before)}", "facts": facts, "trend": trend,
+            "rows": [{"name": n, "text": rupees(v), "small": percent(moves[n]) if n in moves else "New", "up": moves[n] >= 0 if n in moves else None} for n, v in sorted(held.items(), key=lambda h: -h[1])]}
+    return latest, "\n".join(text), card
+
+
+def bot_token():
+    return next((l.split("=", 1)[1].strip() for l in open("/srv/folio/.env") if l.startswith("TELEGRAM_BOT_TOKEN=")), "")
+
+
+def telegram(token, method, body, picture=None, timeout=30):
+    """Calls Telegram. A picture goes along as an upload named 'photo'."""
+    data, kind = json.dumps(body).encode(), "application/json"
+    if picture:
+        edge = uuid.uuid4().hex
+        fields = "".join(f'--{edge}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v if isinstance(v, str) else json.dumps(v)}\r\n' for k, v in body.items())
+        data = f'{fields}--{edge}\r\nContent-Disposition: form-data; name="photo"; filename="folio.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + picture + f"\r\n--{edge}--\r\n".encode()
+        kind = f"multipart/form-data; boundary={edge}"
+    with urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}", data, {"Content-Type": kind}), timeout=timeout) as response:
+        return json.load(response)["result"]
+
+
+def draw(token, card):
+    """The picture, or None if it can't be made: a plain message is better than nothing."""
+    try:
+        request = urllib.request.Request("http://127.0.0.1:3020/telegram-card", json.dumps(card).encode(), {"Content-Type": "application/json", "x-bot-token": token})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read()
+    except OSError as error:
+        print(f"Picture: {type(error).__name__} {getattr(error, 'code', '')}, using text", flush=True)
+
+
+def load_person(user):
+    """(purchases, saved prices) for one user. `user` is a UUID from our own tables, never from a message."""
+    lots = rows(f"""select 'mf:' || scheme_code instrument, short_name as name, purchase_date as date, invested_amount amount, units, purchase_nav price from public.funds where user_id = '{user}'
+        union all select 'etf:' || symbol, short_name, purchase_date, invested_amount, quantity, avg_price from public.etfs where user_id = '{user}'""")
+    prices = {}
+    for r in rows(f"""select instrument, date, price from public.prices where instrument in (select 'mf:' || scheme_code from public.funds where user_id = '{user}'
+        union select 'etf:' || symbol from public.etfs where user_id = '{user}' union select '{NIFTY}') order by date""") if lots else []:
+        prices.setdefault(r["instrument"], []).append((date.fromisoformat(r["date"]), r["price"]))
+    return lots, prices
+
+
+MENU = {"inline_keyboard": [[{"text": "Holdings", "callback_data": "holdings"}, {"text": "Markets", "callback_data": "markets"}],
+                            [{"text": "1 month", "callback_data": "today:31"}, {"text": "3 months", "callback_data": "today:92"}, {"text": "All", "callback_data": "today:0"}]]}
 
 
 def send_summaries():
-    token = next((l.split("=", 1)[1].strip() for l in open("/srv/folio/.env") if l.startswith("TELEGRAM_BOT_TOKEN=")), "")
+    token = bot_token()
     people = rows("select user_id, chat_id, last_sent from public.telegram_links where chat_id is not null") if token else []
     sent = 0
     for person in people:
-        user = person["user_id"]  # A UUID from our own table.
-        lots = rows(f"""select 'mf:' || scheme_code instrument, short_name as name, purchase_date as date, invested_amount amount, units, purchase_nav price from public.funds where user_id = '{user}'
-            union all select 'etf:' || symbol, short_name, purchase_date, invested_amount, quantity, avg_price from public.etfs where user_id = '{user}'""")
-        if not lots:
-            continue
-        prices = {}
-        for r in rows(f"""select instrument, date, price from public.prices where instrument in (select 'mf:' || scheme_code from public.funds where user_id = '{user}'
-            union select 'etf:' || symbol from public.etfs where user_id = '{user}') order by date"""):
-            prices.setdefault(r["instrument"], []).append((date.fromisoformat(r["date"]), r["price"]))
-        ready = summary(lots, prices)
+        user = person["user_id"]
+        ready = summary(*load_person(user))
         if not ready or (person["last_sent"] and ready[0].isoformat() <= person["last_sent"]):
             continue
-        body = json.dumps({"chat_id": person["chat_id"], "text": ready[1]}).encode()
+        picture = draw(token, ready[2])
         try:
-            urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", body, {"Content-Type": "application/json"}), timeout=20).close()
+            # The caption is what shows in the notification and what a screen reader reads.
+            telegram(token, "sendPhoto" if picture else "sendMessage", {"chat_id": person["chat_id"], "caption" if picture else "text": "\n".join(ready[1].split("\n")[:3]) if picture else ready[1], "reply_markup": MENU}, picture)
         except OSError as error:
             print(f"Telegram: {type(error).__name__} {getattr(error, 'code', '')}")  # Never the address: it holds the token.
             attempt.failed = True

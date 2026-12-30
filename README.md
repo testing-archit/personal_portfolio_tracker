@@ -47,6 +47,6 @@ Prices are fetched each time the dashboard loads. Funds publish one NAV per busi
 
 - **App changes deploy themselves.** [`ci-cd.yml`](.github/workflows/ci-cd.yml) lints and type-checks every push and pull request, then starts the whole stack from an empty database and tries signing in, adding a fund and reading another user's data. When `main` passes, it publishes the image and Watchtower on the server pulls it.
 - **Changes in `deploy/` or `supabase/migrations/` do not.** Run `./deploy/deploy.sh`. For a migration, run it before pushing the code that needs it.
-- **Prices** are fetched every 30 minutes through the evening by `deploy/prices.py` from cron, which then sends the Telegram summaries. Set `TELEGRAM_BOT_TOKEN` in `/srv/folio/.env` to turn those on.
+- **Prices** are fetched every 30 minutes through the evening by `deploy/prices.py` from cron, which then sends the Telegram summaries. `deploy/bot.py` (`folio-bot.service`) answers messages to the bot. Set `TELEGRAM_BOT_TOKEN` in `/srv/folio/.env` to turn those on.
 - **Backups** run nightly from cron (`deploy/backup.sh`), with a copy in Cloud Storage.
 - **Secrets** are generated on the server and never committed.

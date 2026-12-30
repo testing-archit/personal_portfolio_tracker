@@ -13,7 +13,9 @@ class Summary(unittest.TestCase):
             dict(instrument="etf:G", name="G", date=None, amount=500, units=5, price=100)]
 
     def test_uses_the_day_every_fund_has_a_nav(self):
-        when, text = prices.summary(self.LOTS, self.PRICES)
+        when, text, card = prices.summary(self.LOTS, self.PRICES)
+        self.assertEqual([(r["name"], r["text"]) for r in card["rows"]], [("A", "₹1,100"), ("G", "₹600")])
+        self.assertEqual((card["big"], card["trend"][-1]["value"], len(card["trend"])), ("₹1,700", 1700, 2))
         self.assertEqual(when, date(2026, 12, 30))
         self.assertIn("₹1,700  −₹50 (−2.86%) since 29 Dec", text)
         self.assertIn("Total return +₹200 (+13.33%)", text)
