@@ -1,5 +1,5 @@
 import { friendlyDate } from "@/lib/format";
-import type { DailyMovement, Etf, Fund, Holding, NavPoint, PortfolioPoint } from "@/lib/types";
+import type { DailyMovement, Etf, Fund, Holding, NavPoint, PortfolioPoint, PricePoint } from "@/lib/types";
 
 type MfApiResponse = {
   data?: NavPoint[];
@@ -127,6 +127,17 @@ async function getNavHistory(schemeCode: number): Promise<NavPoint[]> {
   }
 }
 
+function lastMove(trend: PricePoint[], units: number | null): Holding["lastMove"] {
+  const latest = trend.at(-1);
+  const previous = trend.at(-2);
+  if (!latest || !previous || !units) return null;
+  return {
+    amount: (latest.price - previous.price) * units,
+    percent: (latest.price / previous.price - 1) * 100,
+    since: previous.date,
+  };
+}
+
 export function enrichFund(fund: Fund, history: NavPoint[], officialLatest?: LatestFundNav): Holding {
   const apiLatest = history[0]
     ? { date: apiDateToIso(history[0].date), nav: Number(history[0].nav) }
@@ -143,12 +154,18 @@ export function enrichFund(fund: Fund, history: NavPoint[], officialLatest?: Lat
   const units = fund.units ?? (purchaseNav ? fund.invested_amount / purchaseNav : null);
   const currentValue = currentNav && units ? currentNav * units : fund.invested_amount;
   const gain = currentValue - fund.invested_amount;
+  const trend = history
+    .map((point) => ({ date: apiDateToIso(point.date), price: Number(point.nav) }))
+    .filter((point) => point.date >= fund.purchase_date && Number.isFinite(point.price))
+    .reverse();
+  if (latest && latest.date > (trend.at(-1)?.date ?? "")) trend.push({ date: latest.date, price: latest.nav });
 
   return {
     id: fund.id,
     user_id: fund.user_id,
     instrumentType: "mutual_fund",
     symbol: null,
+    schemeCode: fund.scheme_code,
     name: fund.name,
     short_name: fund.short_name,
     category: fund.category,
@@ -165,6 +182,8 @@ export function enrichFund(fund: Fund, history: NavPoint[], officialLatest?: Lat
     gain,
     gainPercent: fund.invested_amount ? (gain / fund.invested_amount) * 100 : 0,
     isEstimated: fund.units === null || fund.purchase_nav === null,
+    trend,
+    lastMove: lastMove(trend, units),
   };
 }
 
@@ -178,10 +197,8 @@ type YahooChartResponse = {
   };
 };
 
-type EtfPricePoint = { date: string; price: number };
-
 export type EtfSnapshot = {
-  history: EtfPricePoint[];
+  history: PricePoint[];
   live: { price: number; timestamp: number | null } | null;
 };
 
@@ -189,15 +206,12 @@ const EMPTY_ETF_SNAPSHOT: EtfSnapshot = { history: [], live: null };
 
 // A single Yahoo chart call with a long range returns both the full daily-close
 // history (meta aside) *and* the live regularMarketPrice/regularMarketTime in its
-// `meta` block, so one request covers what used to be two separate fetches
-// (a `range=1d` quote call and a `range=1mo` history call). `range=max` also fixes a
-// real bug: with only a 1-month window, any date older than that had no matching close
-// and fell back to flat book value, producing a fake one-day "jump" once real prices
-// started — full history removes that discontinuity.
-async function getEtfSnapshot(symbol: string): Promise<EtfSnapshot> {
+// `meta` block, so one request covers both. `range=5y` is the longest that still returns
+// daily closes: with `range=max`, Yahoo quietly switches to weekly or monthly ones.
+async function getYahooSnapshot(ticker: string): Promise<EtfSnapshot> {
   try {
     const response = await fetchWithRetry(
-      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}.NS?range=max&interval=1d`,
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=5y&interval=1d`,
       { headers: { "User-Agent": "Mozilla/5.0 Folio/1.0" }, ...NO_STORE },
       8000,
     );
@@ -206,7 +220,7 @@ async function getEtfSnapshot(symbol: string): Promise<EtfSnapshot> {
     const result = payload.chart?.result?.[0];
     if (!result) return EMPTY_ETF_SNAPSHOT;
 
-    const prices = new Map<string, EtfPricePoint>();
+    const prices = new Map<string, PricePoint>();
     const closes = result.indicators?.quote?.[0]?.close ?? [];
     for (const [index, timestamp] of (result.timestamp ?? []).entries()) {
       const price = closes[index];
@@ -224,12 +238,13 @@ async function getEtfSnapshot(symbol: string): Promise<EtfSnapshot> {
     }
     return { history: [...prices.values()].sort((a, b) => a.date.localeCompare(b.date)), live };
   } catch (error) {
-    console.error(`getEtfSnapshot(${symbol}) failed`, error);
+    console.error(`getYahooSnapshot(${ticker}) failed`, error);
     return EMPTY_ETF_SNAPSHOT;
   }
 }
 
-export function enrichEtf(etf: Etf, snapshot: EtfSnapshot | undefined): Holding {
+/** `since` starts the trend: ETFs have no stored purchase date. */
+export function enrichEtf(etf: Etf, snapshot: EtfSnapshot | undefined, since: string | null): Holding {
   const live = snapshot?.live ?? null;
   const lastClose = snapshot?.history.at(-1) ?? null;
   const price = live?.price ?? lastClose?.price ?? etf.last_price ?? etf.avg_price;
@@ -255,6 +270,7 @@ export function enrichEtf(etf: Etf, snapshot: EtfSnapshot | undefined): Holding 
     user_id: etf.user_id,
     instrumentType: "etf",
     symbol: etf.symbol,
+    schemeCode: null,
     name: etf.name,
     short_name: etf.short_name,
     category: etf.category,
@@ -271,6 +287,8 @@ export function enrichEtf(etf: Etf, snapshot: EtfSnapshot | undefined): Holding 
     gain,
     gainPercent: etf.invested_amount ? (gain / etf.invested_amount) * 100 : 0,
     isEstimated: false,
+    trend: (snapshot?.history ?? []).filter((point) => !since || point.date >= since).slice(since ? 0 : -90),
+    lastMove: lastMove(snapshot?.history ?? [], etf.quantity),
   };
 }
 
@@ -278,6 +296,7 @@ export type MarketData = {
   latestFundNavs: ReadonlyMap<number, LatestFundNav>;
   fundHistories: ReadonlyMap<number, NavPoint[]>;
   etfSnapshots: ReadonlyMap<string, EtfSnapshot>;
+  nifty: PricePoint[];
 };
 
 // Fetched once per render and shared by enrichFund/enrichEtf/getPortfolioSeries below,
@@ -287,15 +306,17 @@ export type MarketData = {
 export async function loadMarketData(funds: Fund[], etfs: Etf[]): Promise<MarketData> {
   const schemeCodes = [...new Set(funds.map((fund) => fund.scheme_code))];
   const symbols = [...new Set(etfs.map((etf) => etf.symbol))];
-  const [latestFundNavs, historyEntries, snapshotEntries] = await Promise.all([
+  const [latestFundNavs, historyEntries, snapshotEntries, nifty] = await Promise.all([
     getLatestFundNavs(),
     Promise.all(schemeCodes.map(async (code) => [code, await getNavHistory(code)] as const)),
-    Promise.all(symbols.map(async (symbol) => [symbol, await getEtfSnapshot(symbol)] as const)),
+    Promise.all(symbols.map(async (symbol) => [symbol, await getYahooSnapshot(`${symbol}.NS`)] as const)),
+    getYahooSnapshot("^NSEI"),
   ]);
   return {
     latestFundNavs,
     fundHistories: new Map(historyEntries),
     etfSnapshots: new Map(snapshotEntries),
+    nifty: nifty.history,
   };
 }
 
@@ -368,8 +389,16 @@ const FLAT_THRESHOLD_PERCENT = 0.005;
 export function getDailyMovement(series: PortfolioPoint[]): DailyMovement[] {
   return series.slice(1).map((point, index) => {
     const previous = series[index].value;
-    if (!previous) return { date: point.date, change: 0 };
+    if (!previous) return { date: point.date, change: 0, amount: 0 };
     const change = ((point.value - previous) / previous) * 100;
-    return { date: point.date, change: Math.abs(change) < FLAT_THRESHOLD_PERCENT ? 0 : change };
+    return { date: point.date, change: Math.abs(change) < FLAT_THRESHOLD_PERCENT ? 0 : change, amount: point.value - previous };
   });
+}
+
+/** What the same money would be worth had it all gone into the Nifty 50 on the first day. */
+export function getNiftyComparison(series: PortfolioPoint[], nifty: PricePoint[], invested: number): number[] | null {
+  const closeOn = (date: string) => nifty.findLast((point) => point.date <= date)?.price;
+  const start = series[0] && closeOn(series[0].date);
+  if (!start) return null;
+  return series.map((point) => invested * ((closeOn(point.date) ?? start) / start));
 }

@@ -13,7 +13,8 @@ export type Fund = {
 
 export type NavPoint = { date: string; nav: string };
 export type PortfolioPoint = { date: string; label: string; value: number };
-export type DailyMovement = { date: string; change: number };
+export type PricePoint = { date: string; price: number };
+export type DailyMovement = { date: string; change: number; amount: number };
 
 export type Etf = {
   id: string;
@@ -35,6 +36,7 @@ export type Holding = {
   user_id: string;
   instrumentType: "mutual_fund" | "etf";
   symbol: string | null;
+  schemeCode: number | null;
   name: string;
   short_name: string;
   category: string;
@@ -51,4 +53,8 @@ export type Holding = {
   gain: number;
   gainPercent: number;
   isEstimated: boolean;
+  /** Price on each day since purchase, oldest first. */
+  trend: PricePoint[];
+  /** Change from the price before the latest one, for the whole holding. */
+  lastMove: { amount: number; percent: number; since: string } | null;
 };

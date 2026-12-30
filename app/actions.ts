@@ -106,3 +106,22 @@ export async function logout() {
   await supabase.auth.signOut();
   redirect("/login");
 }
+
+export type SchemeMatch = { code: number; name: string };
+
+/** Finds AMFI schemes by name, so nobody has to look up a scheme code. */
+export async function searchSchemes(query: string): Promise<SchemeMatch[]> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const text = query.trim().slice(0, 80);
+  if (!user || text.length < 3) return [];
+  const response = await fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(text)}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error("Scheme search is unavailable.");
+  const matches = (await response.json()) as { schemeCode: number; schemeName: string }[];
+  // Growth plans first: payout and reinvestment options are rarely what people hold.
+  const rank = (name: string) => (/growth/i.test(name) ? 0 : 1) + (/idcw|dividend|bonus/i.test(name) ? 2 : 0);
+  return matches
+    .map((match) => ({ code: match.schemeCode, name: match.schemeName }))
+    .sort((a, b) => rank(a.name) - rank(b.name))
+    .slice(0, 12);
+}

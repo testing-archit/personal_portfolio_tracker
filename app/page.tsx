@@ -1,109 +1,104 @@
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Clock3, LogOut, RefreshCw, Sparkles, WalletCards } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { enrichEtf, enrichFund, getDailyMovement, getPortfolioSeries, loadMarketData } from "@/lib/nav";
-import type { Etf, Fund } from "@/lib/types";
-import { compactInr, friendlyDate, inr } from "@/lib/format";
+import { LogOut } from "lucide-react";
 import { AddHolding } from "@/components/add-holding";
-import { AllocationRing } from "@/components/allocation-ring";
-import { HoldingsTable } from "@/components/holdings-table";
-import { MovementCalendar } from "@/components/movement-calendar";
-import { PortfolioChart } from "@/components/portfolio-chart";
-import { PortfolioInsights } from "@/components/portfolio-insights";
-import { PlanningTools } from "@/components/planning-tools";
-import { RecentActivity } from "@/components/recent-activity";
+import { Calendar } from "@/components/calendar";
+import { Contribution } from "@/components/contribution";
+import { Holdings } from "@/components/holdings";
+import { Mix } from "@/components/mix";
+import { Planner } from "@/components/planner";
 import { PortfolioControls } from "@/components/portfolio-controls";
-import { RebalancingLab } from "@/components/rebalancing-lab";
-import { ReturnAttribution } from "@/components/return-attribution";
+import { SectionNav } from "@/components/section-nav";
 import { SubmitButton } from "@/components/submit-button";
-import { logout, seedPortfolio } from "./actions";
+import { ValueChart } from "@/components/value-chart";
+import { friendlyDate, inr, shortDate, signedInr, signedPercent } from "@/lib/format";
+import { enrichEtf, enrichFund, getDailyMovement, getNiftyComparison, getPortfolioSeries, loadMarketData } from "@/lib/nav";
+import { createClient } from "@/lib/supabase/server";
+import type { Etf, Fund } from "@/lib/types";
+import { logout } from "./actions";
 
 export const dynamic = "force-dynamic";
 
+function SignOut() {
+  return <form action={logout}><SubmitButton className="icon-button" aria-label="Sign out" title="Sign out"><LogOut size={18} /></SubmitButton></form>;
+}
+
 export default async function Dashboard() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
   const [{ data: fundData, error: fundsError }, { data: etfData, error: etfsError }] = await Promise.all([
     supabase.from("funds").select("*").order("invested_amount", { ascending: false }),
     supabase.from("etfs").select("*").order("invested_amount", { ascending: false }),
   ]);
-  const loadError = fundsError ?? etfsError;
-  const name = user?.email?.split("@")[0] ?? "Investor";
 
-  // A failed query must never render as "no holdings yet" — that state offers a
-  // "Load my 4 purchases" seed button, which would look like a safe retry but is
-  // actually destructive for an account that has real data the query just failed to fetch.
-  if (loadError) {
+  // A failed query must never look like an empty portfolio: that would invite adding
+  // everything again on top of data that is still there.
+  if (fundsError ?? etfsError) {
     return (
-      <main className="dashboard-shell">
-        <header className="topbar">
-          <a className="brand" href="#"><span>F</span>folio</a>
-          <div className="top-actions"><form action={logout}><SubmitButton className="icon-button" aria-label="Sign out"><LogOut size={18}/></SubmitButton></form></div>
-        </header>
-        <section className="dashboard-content">
-          <section className="empty-state">
-            <div className="empty-icon error"><AlertTriangle/></div>
-            <p className="eyebrow">CONNECTION ISSUE</p>
-            <h2>Couldn&apos;t load your portfolio</h2>
-            <p>We couldn&apos;t reach the database just now. Your data is safe — this is a connection hiccup, not data loss. Refresh in a moment to try again.</p>
-          </section>
-        </section>
+      <main className="shell">
+        <header className="topbar"><a className="brand" href="#overview">Folio</a><div className="actions"><SignOut /></div></header>
+        <section className="message"><h1>Your portfolio didn&apos;t load</h1><p>Folio can&apos;t reach its database. Your holdings are still saved. Refresh in a minute.</p></section>
       </main>
     );
   }
 
   const funds = (fundData ?? []) as Fund[];
   const etfs = (etfData ?? []) as Etf[];
-  const { latestFundNavs, fundHistories, etfSnapshots } = await loadMarketData(funds, etfs);
+
+  if (funds.length + etfs.length === 0) {
+    return (
+      <main className="shell">
+        <header className="topbar"><a className="brand" href="#overview">Folio</a><div className="actions"><SignOut /></div></header>
+        <section className="message"><h1>Add your first investment</h1><p>Search for a mutual fund by name, or enter an ETF by its NSE symbol. You need the amount and the date you bought it.</p><AddHolding /></section>
+      </main>
+    );
+  }
+
+  const { latestFundNavs, fundHistories, etfSnapshots, nifty } = await loadMarketData(funds, etfs);
+  const since = funds.map((fund) => fund.purchase_date).sort()[0] ?? null;
   const holdings = [
     ...funds.map((fund) => enrichFund(fund, fundHistories.get(fund.scheme_code) ?? [], latestFundNavs.get(fund.scheme_code))),
-    ...etfs.map((etf) => enrichEtf(etf, etfSnapshots.get(etf.symbol))),
+    ...etfs.map((etf) => enrichEtf(etf, etfSnapshots.get(etf.symbol), since)),
   ];
-  const portfolioSeries = getPortfolioSeries(funds, etfs, fundHistories, etfSnapshots, latestFundNavs);
-  const dailyMovement = getDailyMovement(portfolioSeries);
+  const series = getPortfolioSeries(funds, etfs, fundHistories, etfSnapshots, latestFundNavs);
+  const movements = getDailyMovement(series);
   const invested = holdings.reduce((sum, item) => sum + item.invested_amount, 0);
   const current = holdings.reduce((sum, item) => sum + item.currentValue, 0);
-  const gain = current - invested;
-  const gainPct = invested ? (gain / invested) * 100 : 0;
-  const freshestIsoDate = holdings.reduce<string | null>(
-    (max, item) => (item.currentNavIsoDate && (!max || item.currentNavIsoDate > max) ? item.currentNavIsoDate : max),
-    null,
-  );
-  const latestDate = freshestIsoDate ? friendlyDate(freshestIsoDate) : undefined;
-  const earliestPurchaseDate = funds.reduce<string | null>(
-    (min, fund) => (!min || fund.purchase_date < min ? fund.purchase_date : min),
-    null,
-  );
+  const gainPercent = (current / invested - 1) * 100;
+  const comparison = getNiftyComparison(series, nifty, invested);
+  const niftyPercent = comparison ? (comparison.at(-1)! / invested - 1) * 100 : null;
+  const high = series.reduce((best, point) => (point.value > best.value ? point : best));
+  const low = series.reduce((worst, point) => (point.value < worst.value ? point : worst));
+  const daysAbove = series.filter((point) => point.value >= invested).length;
+  const latest = movements.at(-1);
+  const priceDates = holdings.flatMap((item) => item.currentNavIsoDate ?? []).sort();
+  const fundDate = holdings.filter((item) => item.instrumentType === "mutual_fund").flatMap((item) => item.currentNavIsoDate ?? []).sort().at(-1);
 
   return (
-    <main className="dashboard-shell">
+    <main className="shell">
       <header className="topbar">
-        <a className="brand" href="#"><span>F</span>folio</a>
-        <nav><a className="active" href="#overview">Overview</a><a href="#holdings">Holdings</a><a href="#insights">Insights</a><a href="#analytics">Analytics</a><a href="#planner">Planner</a></nav>
-        <div className="top-actions"><PortfolioControls/><AddHolding /><form action={logout}><SubmitButton className="icon-button" aria-label="Sign out"><LogOut size={18}/></SubmitButton></form><div className="avatar">{name.slice(0, 1).toUpperCase()}</div></div>
+        <a className="brand" href="#overview">Folio</a>
+        <SectionNav />
+        <div className="actions"><PortfolioControls /><SignOut /><AddHolding /></div>
       </header>
-      <section className="dashboard-content" id="overview">
-        <div className="welcome-row"><div><p className="eyebrow">GOOD MORNING, {name.toUpperCase()}</p><h1>Your money, at a glance.</h1></div><div className="nav-status"><RefreshCw size={14}/><span>Latest prices</span><strong>{latestDate ?? "Waiting for data"}</strong></div></div>
-        {holdings.length === 0 ? (
-          <section className="empty-state"><div className="empty-icon"><WalletCards /></div><p className="eyebrow">READY WHEN YOU ARE</p><h2>Bring in your first investments</h2><p>I’ve already mapped the four funds from your screenshot to their AMFI scheme codes.</p><form action={seedPortfolio}><SubmitButton className="primary-button" pendingLabel="Loading..."><Sparkles size={17}/> Load my 4 purchases</SubmitButton></form></section>
-        ) : (
-          <>
-            <section className="metric-grid">
-              <article className="metric hero-metric"><p>Current value</p><strong>{inr.format(current)}</strong><div className={gain >= 0 ? "gain-pill" : "gain-pill loss"}>{gain >= 0 ? <ArrowUpRight/> : <ArrowDownRight/>}{gainPct >= 0 ? "+" : ""}{gainPct.toFixed(2)}%</div><small>All your holdings combined</small></article>
-              <article className="metric"><p>Total invested</p><strong>{inr.format(invested)}</strong><small>Across {holdings.length} funds and ETFs</small></article>
-              <article className="metric"><p>Total returns</p><strong className={gain >= 0 ? "positive" : "negative"}>{gain >= 0 ? "+" : ""}{inr.format(gain)}</strong><small>{earliestPurchaseDate ? `Since ${friendlyDate(earliestPurchaseDate)}` : "Since first purchase"}</small></article>
-              <article className="metric"><p>Best performer</p><strong className="fund-winner">{[...holdings].sort((a,b) => b.gainPercent-a.gainPercent)[0]?.short_name}</strong><small className="positive">{Math.max(...holdings.map(h => h.gainPercent)).toFixed(2)}% return</small></article>
-            </section>
-            <article className="panel chart-panel full-panel"><div className="panel-head"><div><p className="eyebrow">PORTFOLIO MOVEMENT</p><h2>{compactInr.format(current)}</h2></div><span className="live-chip"><i/> Interactive history</span></div><PortfolioChart series={portfolioSeries} invested={invested} current={current}/></article>
-            <section id="holdings" className="holdings-section"><div className="section-head"><div><p className="eyebrow">YOUR PORTFOLIO</p><h2>Holdings</h2></div><div className="estimate-key"><Clock3 size={14}/> Fund estimates use purchase-date NAV; ETF quotes refresh during market hours.</div></div><HoldingsTable holdings={holdings}/></section>
-            <article className="panel allocation-panel full-panel"><div className="panel-head"><div><p className="eyebrow">ALLOCATION</p><h2>By category</h2></div></div><AllocationRing holdings={holdings}/></article>
-            <MovementCalendar movements={dailyMovement}/>
-            <PortfolioInsights holdings={holdings} current={current}/>
-            <section className="analytics-grid"><RebalancingLab holdings={holdings} current={current}/><ReturnAttribution holdings={holdings}/></section>
-            <section className="tools-grid"><PlanningTools current={current}/><RecentActivity holdings={holdings}/></section>
-          </>
-        )}
-      </section>
-      <footer><span>Folio is for tracking only, not investment advice.</span><span>Fund NAVs refresh daily; market quotes may be delayed.</span></footer>
+      <div className="wrap">
+        <section id="overview" aria-label="Overview">
+          <ValueChart series={series} nifty={comparison} invested={invested} current={current} />
+          <dl className="facts">
+            {latest ? <div><dt>Latest move</dt><dd className={latest.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(latest.amount)}</span></dd><dd>{signedPercent(latest.change)} on {shortDate(latest.date)}</dd></div> : null}
+            {niftyPercent !== null ? <div><dt>Against the Nifty 50</dt><dd className={gainPercent >= niftyPercent ? "up" : "down"}>{Math.abs(gainPercent - niftyPercent).toFixed(1)} points {gainPercent >= niftyPercent ? "ahead" : "behind"}</dd><dd>You {signedPercent(gainPercent, 1)}, index {signedPercent(niftyPercent, 1)}</dd></div> : null}
+            <div><dt>Highest</dt><dd className="money">{inr.format(high.value)}</dd><dd>{friendlyDate(high.date)}</dd></div>
+            <div><dt>Lowest</dt><dd className="money">{inr.format(low.value)}</dd><dd>{friendlyDate(low.date)}</dd></div>
+            <div><dt>Time above cost</dt><dd>{Math.round((daysAbove / series.length) * 100)}%</dd><dd>{daysAbove} of {series.length} trading days</dd></div>
+          </dl>
+        </section>
+        <Holdings holdings={holdings} total={current} />
+        <Contribution holdings={holdings} />
+        <Mix holdings={holdings} current={current} />
+        <Calendar movements={movements} />
+        <Planner current={current} />
+      </div>
+      <footer>
+        <p>{fundDate ? `Fund NAVs are from ${friendlyDate(fundDate)}. ` : ""}{priceDates.length ? "New NAVs usually arrive late in the evening on business days. ETF and index prices can be delayed." : "Prices are unavailable right now, so holdings show what you paid."}</p>
+        <p>The Nifty comparison leaves out dividends. Folio tracks what you own; it isn&apos;t investment advice.</p>
+      </footer>
     </main>
   );
 }

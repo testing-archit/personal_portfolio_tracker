@@ -24,10 +24,10 @@ export function PortfolioControls() {
   }
 
   return (
-    <div className="portfolio-controls">
-      <button className={privateMode ? "icon-button control-active" : "icon-button"} onClick={togglePrivacy} aria-label={privateMode ? "Show portfolio values" : "Hide portfolio values"} title={privateMode ? "Show values" : "Privacy mode"}>{privateMode ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
-      <button className="icon-button" onClick={() => startRefresh(() => router.refresh())} aria-label="Refresh prices" title="Refresh prices"><RefreshCw className={refreshing ? "spin" : ""} size={17}/></button>
-      <button className="icon-button print-control" onClick={() => window.print()} aria-label="Print portfolio report" title="Print or save PDF"><Printer size={17}/></button>
-    </div>
+    <>
+      <button className="icon-button" aria-pressed={privateMode} onClick={togglePrivacy} aria-label={privateMode ? "Show portfolio values" : "Hide portfolio values"} title={privateMode ? "Show values" : "Privacy mode"}>{privateMode ? <EyeOff size={18}/> : <Eye size={18}/>}</button>
+      <button className="icon-button" onClick={() => startRefresh(() => router.refresh())} aria-label="Refresh prices" title="Refresh prices"><RefreshCw className={refreshing ? "spin" : ""} size={18}/></button>
+      <button className="icon-button print" onClick={() => window.print()} aria-label="Print portfolio report" title="Print or save PDF"><Printer size={18}/></button>
+    </>
   );
 }

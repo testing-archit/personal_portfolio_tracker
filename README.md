@@ -6,9 +6,12 @@ A private, self-hosted tracker for mutual funds and ETFs, live at [portfolio.arc
 
 ## Features
 
-- Current value, returns, allocation and a daily movement calendar
+- Value over time against what you paid, with a Nifty 50 comparison
+- Each holding's trend, latest move, price range and long-term tax date
+- What made and lost money, and a day-by-day calendar
+- Add a fund by searching its name; no scheme codes needed
 - Latest official AMFI NAVs, and NSE prices for ETFs
-- SIP projection, rebalancing sandbox and return attribution
+- SIP projection and a what-if tool for changing your mix
 - Search, filters, sorting, CSV export and printable reports
 - Dark mode, privacy mode and a mobile layout
 - Separate accounts: Postgres row-level security lets each user see only their own holdings
@@ -17,9 +20,9 @@ A private, self-hosted tracker for mutual funds and ETFs, live at [portfolio.arc
 
 | Part | What runs it |
 |---|---|
-| App | Next.js 16, React 19 |
+| App | Next.js 16, React 19, TypeScript 7, Node.js 26 |
 | Sign-in | Supabase Auth, self-hosted; public sign-up is off |
-| Data | Postgres 17 through PostgREST |
+| Data | Postgres 19 through PostgREST |
 | Prices | [AMFI](https://www.amfiindia.com) for the latest NAV, [mfapi.in](https://www.mfapi.in) for history, Yahoo Finance for ETFs |
 | Hosting | Docker Compose behind Caddy; only the app is reachable from outside |
 

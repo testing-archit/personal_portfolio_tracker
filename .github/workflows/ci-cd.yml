@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: npm run lint
       - run: npx next typegen && npx tsc --noEmit
@@ -54,7 +54,12 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload the image under its commit
         if: github.ref == 'refs/heads/main'
-        run: docker push "$IMAGE:$GITHUB_SHA"
+        run: |
+          for i in 1 2 3 4; do
+            docker push -q "$IMAGE:$GITHUB_SHA" && exit 0
+            sleep $((i * 10)) # The registry can refuse the first tag of a newly created package.
+          done
+          exit 1
 
   release:
     name: Release
