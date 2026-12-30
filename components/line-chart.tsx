@@ -12,6 +12,8 @@ type Props = {
   values: number[];
   /** A dashed reference that can step over time, such as money put in. */
   base?: { label: string; values: number[]; zero?: boolean };
+  /** The values are gains: green above zero and red below it, wherever the line ends. */
+  signed?: boolean;
   second?: number[] | null;
   markers?: number[];
   describe: (i: number) => string;
@@ -21,7 +23,7 @@ type Props = {
   written?: { tip: (date: string) => string; axis: (date: string) => string };
 };
 
-export function LineChart({ label, dates, values, base, second, markers = [], describe, tip, onActive, written }: Props) {
+export function LineChart({ label, dates, values, base, signed, second, markers = [], describe, tip, onActive, written }: Props) {
   const [active, setOwn] = useState<number | null>(null);
   const gradient = useId();
   const setActive = (i: number | null) => { if (i !== active) { setOwn(i); onActive?.(i); } };
@@ -35,6 +37,7 @@ export function LineChart({ label, dates, values, base, second, markers = [], de
   const path = (points: number[]) => points.map((value, i) => `${i ? "L" : "M"}${(x(i) * W / 100).toFixed(1)} ${(y(value) * H / 100).toFixed(1)}`).join("");
   const steps = (points: number[]) => points.map((value, i) => (i ? `H${(x(i) * W / 100).toFixed(1)}V${(y(value) * H / 100).toFixed(1)}` : `M0 ${(y(value) * H / 100).toFixed(1)}`)).join("");
   const line = path(values);
+  const side = (value: number) => (signed ? (value < 0 ? "down" : "up") : "");
   // Around a zero line, the shading runs to the line, so gains rise from it and losses hang below.
   const floor = base?.zero ? (y(0) * H / 100).toFixed(1) : H;
   const at = Math.min(active ?? last, last);
@@ -55,18 +58,28 @@ export function LineChart({ label, dates, values, base, second, markers = [], de
 
   return (
     <>
-      <div className={values.at(-1)! >= (base ? base.values.at(-1)! : values[0]) ? "plot rising" : "plot falling"} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={at} aria-valuetext={describe(at)} onPointerMove={onPointer} onPointerDown={onPointer} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)} onKeyDown={onKey}>
+      <div className={values.at(-1)! >= (signed ? 0 : base ? base.values.at(-1)! : values[0]) ? "plot rising" : "plot falling"} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={at} aria-valuetext={describe(at)} onPointerMove={onPointer} onPointerDown={onPointer} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)} onKeyDown={onKey}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-          <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity="0.32" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
-          <path d={`${line}L${W} ${floor}L0 ${floor}Z`} fill={`url(#${gradient})`} />
+          <defs><linearGradient id={gradient} className={base?.zero ? "up" : undefined} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity="0.32" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient>
+            {base?.zero ? <>
+              <linearGradient id={`${gradient}-loss`} className="down" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity="0" /><stop offset="1" stopColor="currentColor" stopOpacity="0.32" /></linearGradient>
+              <clipPath id={`${gradient}-above`}><rect y={-H} width={W} height={H + Number(floor)} /></clipPath><clipPath id={`${gradient}-below`}><rect y={floor} width={W} height={H * 2} /></clipPath>
+            </> : null}
+          </defs>
+          {base?.zero ? null : <path d={`${line}L${W} ${floor}L0 ${floor}Z`} fill={`url(#${gradient})`} />}
           {base ? <path d={steps(base.values)} className="invested" vectorEffect="non-scaling-stroke" /> : null}
           {second ? <path d={path(second)} className="nifty" vectorEffect="non-scaling-stroke" /> : null}
-          <path d={line} className="line" vectorEffect="non-scaling-stroke" />
+          {base?.zero ? (["above", "below"] as const).map((part) => (
+            <g key={part} className={part === "above" ? "up" : "down"} clipPath={`url(#${gradient}-${part})`}>
+              <path d={`${line}L${W} ${floor}L0 ${floor}Z`} fill={`url(#${gradient}${part === "above" ? "" : "-loss"})`} />
+              <path d={line} className="line" vectorEffect="non-scaling-stroke" />
+            </g>
+          )) : <path d={line} className="line" vectorEffect="non-scaling-stroke" />}
         </svg>
         {base ? <span className="invested-label" style={{ top: `${y(base.values[0])}%` }}>{base.label}</span> : null}
         {markers.map((i) => <i key={i} className="marker" style={{ left: `${x(i)}%`, top: `${y(values[i])}%` }} />)}
-        {active === null ? <i className="pulse" style={{ left: `${x(last)}%`, top: `${y(values[last])}%` }} /> : <>
-          <i className="guide" style={{ left: `${x(at)}%` }}><b style={{ top: `${y(values[at])}%` }} /></i>
+        {active === null ? <i className={`pulse ${side(values[last])}`} style={{ left: `${x(last)}%`, top: `${y(values[last])}%` }} /> : <>
+          <i className="guide" style={{ left: `${x(at)}%` }}><b className={side(values[at])} style={{ top: `${y(values[at])}%` }} /></i>
           <div className="tip" style={at > last / 2 ? { right: `calc(${100 - x(at)}% + 12px)` } : { left: `calc(${x(at)}% + 12px)` }}><span>{(written?.tip ?? friendlyDate)(dates[at])}</span>{tip(at)}</div>
         </>}
       </div>

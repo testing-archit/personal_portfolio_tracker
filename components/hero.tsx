@@ -49,6 +49,7 @@ export function Hero({ series, nifty, current, invested, children }: Props) {
         dates={points.map((point) => point.date)}
         values={shown}
         base={base}
+        signed={gains}
         second={index}
         onActive={setActive}
         describe={(i) => `${friendlyDate(points[i].date)}, ${written(shown[i])}`}
