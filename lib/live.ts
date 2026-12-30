@@ -1,3 +1,4 @@
+import { BACKED, fromCnbc, fromNinjas } from "@/lib/commodities";
 import { fromNse, getJson, niftyYear, type Quote } from "@/lib/market";
 import { tickerSlug } from "@/lib/tickers";
 import type { PricePoint } from "@/lib/types";
@@ -52,6 +53,8 @@ async function fromChart(id: string) {
   return found;
 }
 
+let heard = Date.now();
+
 /** Every price in one request, with today's line. */
 async function readAll() {
   const [spark, gift] = await Promise.allSettled([
@@ -69,6 +72,14 @@ async function readAll() {
       put(id, { price, change, time, line, month: line.length > 1 });
     }));
   } else console.error("live prices:", spark.reason instanceof Error ? spark.reason.message : "failed");
+  // The same prices again from a quicker source: whichever traded last is kept.
+  const closes = new Map(spark.status === "fulfilled" ? BACKED.flatMap((id) => { const { fulldayPrice: price, fulldayChangePercent: change } = spark.value[id] ?? {}; return price && change !== undefined ? [[id, price / (1 + change / 100)] as const] : []; }) : []);
+  const quicker = await fromCnbc(closes).catch((error) => { console.error("CNBC:", error instanceof Error ? error.message : "failed"); return null; });
+  quicker?.forEach((quote, id) => put(id, quote));
+  if (spark.status === "fulfilled" || quicker?.size) heard = Date.now();
+  // Both silent for half an hour, or no price at all since starting: the last close is better than nothing.
+  const missing = BACKED.filter((id) => !feed.ticks.has(id) || Date.now() - heard > 1_800_000);
+  if (missing.length) (await fromNinjas(missing)).forEach((quote, id) => put(id, quote));
   if (gift.status === "fulfilled") {
     const line = feed.ticks.get("GIFT")?.line ?? [];
     put("GIFT", { price: gift.value.price, change: gift.value.change, time: gift.value.at, line: line.at(-1) === gift.value.price ? line : [...line.slice(-59), gift.value.price] });

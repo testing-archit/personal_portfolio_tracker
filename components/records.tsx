@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { removeEntry, saveRecord } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Dialog } from "@/components/dialog";
+import { RowMenu } from "@/components/row-menu";
 import { useAction } from "@/components/toast";
 import type { KeptRecord } from "@/lib/types";
 import { CardHead } from "@/components/card-head";
@@ -22,8 +23,7 @@ export function Records({ records }: { records: KeptRecord[] }) {
           {records.map((record) => (
             <li key={record.id}>
               <span className="grow"><strong>{record.title}{record.reference ? <span className="muted money"> {record.reference}</span> : null}</strong><small>{record.nominee ? `Nominee: ${record.nominee}` : "No nominee recorded"}{record.note ? `. ${record.note}` : ""}</small></span>
-              <button className="icon-button" aria-label={`Edit ${record.title}`} title="Edit" onClick={() => setEditing(record)}><Pencil size={15} /></button>
-              <button className="icon-button" aria-label={`Remove ${record.title}`} title="Remove" disabled={pending} onClick={() => run(() => removeEntry("records", record.id))}><Trash2 size={15} /></button>
+              <RowMenu name={record.title} disabled={pending} actions={[{ label: "Edit", icon: Pencil, act: () => setEditing(record) }, { label: "Remove", icon: Trash2, act: () => run(() => removeEntry("records", record.id)) }]} />
             </li>
           ))}
         </ul>

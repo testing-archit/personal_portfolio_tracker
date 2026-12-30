@@ -85,6 +85,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
           <div><dt>Returns</dt><dd className={colour}><span className="money">{signedInr(holding.gain)}</span> <small>{signedPercent(holding.gainPercent)}</small></dd></div>
           {move ? <div><dt>Day change, {shortDate(move.date)}</dt><dd className={tone(move.amount)}><span className="money">{signedInr(move.amount)}</span> <small>{signedPercent(move.percent)}</small></dd></div> : null}
         </dl>
+        <section className="card detail"><dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
         <div className="grid">
           {points.length > 1 ? <PriceChart points={points} purchases={holding.purchases} title={isFund ? "NAV" : "Price"} /> : <section className="card"><p className="hint">No price history yet. It usually appears by tomorrow morning.</p></section>}
           <section className="card">
@@ -106,7 +107,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
         {events?.length ? <section className="card"><CardHead title="What changed in this fund" /><ul className="lines">{events.map((event) => <li key={event.date + event.field}><span className="grow"><strong>{EVENTS[event.field] ?? "Changed"}</strong><small>{event.before} to {event.after}</small></span><span className="muted">{friendlyDate(event.date)}</span></li>)}</ul></section> : null}
         <Purchases holding={holding} />
         <Sales holding={holding} />
-        <section className="card detail"><dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><RemoveHolding holding={holding} /></section>
+        <div><RemoveHolding holding={holding} /></div>
       </div>
       <footer><p>Past returns don&apos;t tell you future ones. The Nifty 50 leaves out dividends. A fund&apos;s own benchmark is shown through an index fund that follows it.</p></footer>
     </main>

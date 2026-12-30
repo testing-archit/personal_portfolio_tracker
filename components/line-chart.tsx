@@ -11,7 +11,7 @@ type Props = {
   dates: string[];
   values: number[];
   /** A dashed reference that can step over time, such as money put in. */
-  base?: { label: string; values: number[] };
+  base?: { label: string; values: number[]; zero?: boolean };
   second?: number[] | null;
   markers?: number[];
   describe: (i: number) => string;
@@ -35,6 +35,8 @@ export function LineChart({ label, dates, values, base, second, markers = [], de
   const path = (points: number[]) => points.map((value, i) => `${i ? "L" : "M"}${(x(i) * W / 100).toFixed(1)} ${(y(value) * H / 100).toFixed(1)}`).join("");
   const steps = (points: number[]) => points.map((value, i) => (i ? `H${(x(i) * W / 100).toFixed(1)}V${(y(value) * H / 100).toFixed(1)}` : `M0 ${(y(value) * H / 100).toFixed(1)}`)).join("");
   const line = path(values);
+  // Around a zero line, the shading runs to the line, so gains rise from it and losses hang below.
+  const floor = base?.zero ? (y(0) * H / 100).toFixed(1) : H;
   const at = Math.min(active ?? last, last);
   const longSpan = dates[0].slice(0, 4) !== dates[last].slice(0, 4);
   const axis = written?.axis ?? (longSpan ? friendlyDate : shortDate);
@@ -56,7 +58,7 @@ export function LineChart({ label, dates, values, base, second, markers = [], de
       <div className={values.at(-1)! >= (base ? base.values.at(-1)! : values[0]) ? "plot rising" : "plot falling"} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={at} aria-valuetext={describe(at)} onPointerMove={onPointer} onPointerDown={onPointer} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)} onKeyDown={onKey}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
           <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity="0.32" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
-          <path d={`${line}L${W} ${H}L0 ${H}Z`} fill={`url(#${gradient})`} />
+          <path d={`${line}L${W} ${floor}L0 ${floor}Z`} fill={`url(#${gradient})`} />
           {base ? <path d={steps(base.values)} className="invested" vectorEffect="non-scaling-stroke" /> : null}
           {second ? <path d={path(second)} className="nifty" vectorEffect="non-scaling-stroke" /> : null}
           <path d={line} className="line" vectorEffect="non-scaling-stroke" />

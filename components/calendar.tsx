@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Fold } from "@/components/fold";
 import { friendlyDate, MONTHS, signedInr, signedPercent, tone } from "@/lib/format";
 import type { DailyMovement } from "@/lib/types";
 
@@ -14,15 +16,18 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
   const byDate = useMemo(() => new Map(movements.map((movement) => [movement.date, movement])), [movements]);
   const largest = useMemo(() => Math.max(0.5, ...movements.map((movement) => Math.abs(movement.change))), [movements]);
   const months = useMemo(() => [...new Set(movements.map((movement) => movement.date.slice(0, 7)))].slice(-6), [movements]);
+  // Phones show one month at a time, so each day is big enough to tap.
+  const [back, setBack] = useState(0);
+  const chosen = months[months.length - 1 - back];
   const shown = byDate.get(active ?? "") ?? movements.at(-1);
   const up = movements.filter((movement) => movement.change > 0).length;
   const down = movements.filter((movement) => movement.change < 0).length;
   if (!shown) return null;
 
   return (
-    <section className="card">
-      <div className="card-head">
-        <div><h2>Daily changes</h2><p>{up} days up and {down} down in all.</p></div>
+    <Fold title="Daily changes" note={`${up} days up and ${down} down in all`}>
+      <div className="day-head">
+        <div className="month-nav"><button className="icon-button" aria-label="Month before" disabled={back >= months.length - 1} onClick={() => setBack(back + 1)}><ChevronLeft size={18} /></button><button className="icon-button" aria-label="Month after" disabled={!back} onClick={() => setBack(back - 1)}><ChevronRight size={18} /></button></div>
         <p className="readout" aria-live="polite"><span>{friendlyDate(shown.date)}</span><strong className={tone(shown.change)}>{signedPercent(shown.change)}</strong><span className="money">{signedInr(shown.amount)}</span></p>
       </div>
       <div className="months" onPointerLeave={() => setActive(null)}>
@@ -32,7 +37,7 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
             .map((date) => ({ date, weekday: (new Date(`${date}T12:00:00`).getDay() + 6) % 7 }))
             .filter((day) => day.weekday < 5);
           return (
-            <div key={month} className="month">
+            <div key={month} className={month === chosen ? "month on" : "month"}>
               <h3>{MONTHS[number - 1]}</h3>
               <div className="days">
                 {DAYS.map((day) => <span key={day} className="dow"><abbr title={day}>{day[0]}</abbr></span>)}
@@ -48,6 +53,6 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
           );
         })}
       </div>
-    </section>
+    </Fold>
   );
 }

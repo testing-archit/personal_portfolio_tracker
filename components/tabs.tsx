@@ -4,11 +4,11 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { Activity, BarChart3, Landmark, ReceiptText, Target, Wallet } from "lucide-react";
+import { Activity, BarChart3, Landmark, Target, Wallet } from "lucide-react";
 
 const TABS = [["holdings", "Holdings", Wallet], ["analysis", "Analysis", BarChart3], ["planner", "Planner", Target]] as const;
-type Tab = (typeof TABS)[number][0];
-const PAGES = [["tax", "Tax", ReceiptText], ["wealth", "Net worth", Landmark], ["live", "Live", Activity]] as const;
+export type Tab = (typeof TABS)[number][0];
+const PAGES = [["wealth", "Net worth", Landmark], ["live", "Live", Activity]] as const;
 /** Where a page sits in the menu. Home is left out: its tabs decide for themselves. */
 export type Place = Tab | (typeof PAGES)[number][0];
 
@@ -22,16 +22,19 @@ function subscribe(onChange: () => void) {
 function open(event: React.MouseEvent, id: Tab) {
   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
   event.preventDefault();
+  showTab(id);
+}
+
+export function showTab(id: Tab) {
   if (location.hash !== `#${id}`) history.pushState(null, "", `#${id}`);
   const show = () => { flushSync(() => { dispatchEvent(new Event("hashchange")); }); scrollTo(0, 0); };
   if (document.startViewTransition) document.startViewTransition(show);
   else show();
 }
 
-function useTab(): Tab {
-  const hash = useSyncExternalStore(subscribe, () => location.hash.slice(1), () => "");
-  return TABS.find(([id]) => id === hash)?.[0] ?? "holdings";
-}
+const tabAt = (hash: string): Tab => TABS.find(([id]) => id === hash)?.[0] ?? "holdings";
+export const currentTab = () => tabAt(location.hash.slice(1));
+const useTab = () => tabAt(useSyncExternalStore(subscribe, () => location.hash.slice(1), () => ""));
 
 export function Brand({ away }: { away?: Place }) {
   return away ? <Link className="brand" href="/"><Logo /></Link> : <a className="brand" href="#holdings" onClick={(event) => open(event, "holdings")}><Logo /></a>;

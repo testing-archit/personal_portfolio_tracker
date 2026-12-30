@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { removeEntry, saveAsset } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Dialog } from "@/components/dialog";
+import { RowMenu } from "@/components/row-menu";
 import { useAction } from "@/components/toast";
 import { friendlyDate, inr } from "@/lib/format";
 import type { Asset, AssetKind } from "@/lib/types";
@@ -47,8 +48,7 @@ export function Assets({ assets, today }: { assets: Valued[]; today: string }) {
               <span className="kind-dot" style={{ background: KINDS[asset.kind].color }} />
               <span className="grow"><strong>{asset.name}</strong><small>{asset.name === KINDS[asset.kind].name ? "" : `${KINDS[asset.kind].name}, `}{note(asset)}</small></span>
               <strong className="money">{asset.value === null ? "No price" : `${asset.kind === "loan" ? "−" : ""}${inr.format(asset.value)}`}</strong>
-              <button className="icon-button" aria-label={`Edit ${asset.name}`} title="Edit" onClick={() => setEditing(asset)}><Pencil size={15} /></button>
-              <button className="icon-button" aria-label={`Remove ${asset.name}`} title="Remove" disabled={pending} onClick={() => run(() => removeEntry("assets", asset.id))}><Trash2 size={15} /></button>
+              <RowMenu name={asset.name} disabled={pending} actions={[{ label: "Edit", icon: Pencil, act: () => setEditing(asset) }, { label: "Remove", icon: Trash2, act: () => run(() => removeEntry("assets", asset.id)) }]} />
             </li>
           ))}
         </ul>

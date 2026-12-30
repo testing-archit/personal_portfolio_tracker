@@ -24,7 +24,7 @@ export default async function LivePage() {
         <div className="page-head"><Link className="back" href="/"><ArrowLeft size={16} />Holdings</Link></div>
         <LiveBoard initial={ticks} />
       </div>
-      <footer><p>Prices appear here the moment they reach us. The time on each one is when it last traded. Crude and metals reach us later than the rest, sometimes by an hour.</p></footer>
+      <footer><p>Prices appear here the moment they reach us. The time on each one is when it last traded. Crude and metals reach us about 10 minutes late. If the live sources stop, their last close comes from <a href="https://api-ninjas.com">API Ninjas</a>.</p></footer>
     </main>
   );
 }

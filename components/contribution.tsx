@@ -2,7 +2,7 @@ import { QuickLink } from "@/components/quick-link";
 import { signedInr, tone } from "@/lib/format";
 import { Badge } from "@/components/badge";
 import type { Holding } from "@/lib/types";
-import { CardHead } from "@/components/card-head";
+import { Fold } from "@/components/fold";
 
 /** Gains grow right from zero and losses grow left, on one shared scale. */
 export function Contribution({ holdings }: { holdings: Holding[] }) {
@@ -12,8 +12,7 @@ export function Contribution({ holdings }: { holdings: Holding[] }) {
   const spread = high - low || 1;
   const zero = (-low / spread) * 100;
   return (
-    <section className="card">
-      <CardHead title="Gain or loss by holding" />
+    <Fold title="Gain or loss by holding" note={ordered[0].gain > 0 ? `${ordered[0].short_name} has made the most` : "Nothing is in profit yet"} value={<span className={`money ${tone(ordered[0].gain)}`}>{signedInr(ordered[0].gain)}</span>}>
       <ul className="bars">
         {ordered.map((holding) => {
           const width = (Math.abs(holding.gain) / spread) * 100;
@@ -26,6 +25,6 @@ export function Contribution({ holdings }: { holdings: Holding[] }) {
           );
         })}
       </ul>
-    </section>
+    </Fold>
   );
 }

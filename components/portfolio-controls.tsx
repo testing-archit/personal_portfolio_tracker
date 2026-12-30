@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Activity, Bell, Download, Eye, EyeOff, FileUp, LogOut, Moon, MoreVertical, Printer, RefreshCw, Scale, Settings as Gear, Sun } from "lucide-react";
+import { Activity, Bell, Download, Eye, EyeOff, FileUp, LogOut, MoreVertical, Printer, RefreshCw, Scale, Settings as Gear } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { logout, stopPush } from "@/app/actions";
@@ -58,27 +58,12 @@ export function PortfolioControls({ holdings, telegram, settings, pushKey }: Pro
     document.body.classList.toggle("privacy-on", next);
   }
 
-  function toggleTheme(event: React.MouseEvent) {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    const apply = () => { document.documentElement.dataset.theme = next; };
-    // The new theme spreads out from the button.
-    const root = document.documentElement.style;
-    root.setProperty("--from-x", `${event.clientX}px`);
-    root.setProperty("--from-y", `${event.clientY}px`);
-    if (document.startViewTransition) {
-      document.documentElement.classList.add("theming");
-      document.startViewTransition(apply).finished.finally(() => document.documentElement.classList.remove("theming"));
-    } else apply();
-    localStorage.setItem("folio-theme", next);
-  }
-
   const tell = useToast();
   const show = (name: keyof typeof DIALOGS) => { DIALOGS[name].ready().then(() => setDialog(name), () => tell({ ok: false, message: "That didn't open. Check your connection and try again." })); };
   const choose = (work: () => void) => () => { menu.current?.hidePopover(); work(); };
   return (
     <>
       <button className="icon-button" aria-pressed={privateMode} onClick={togglePrivacy} aria-label={privateMode ? "Show amounts" : "Hide amounts"} title={privateMode ? "Show amounts" : "Hide amounts"}>{privateMode ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-      <button className="icon-button" onClick={toggleTheme} aria-label="Switch between light and dark" title="Light or dark"><Sun className="in-dark" size={18} /><Moon className="in-light" size={18} /></button>
       <button className="icon-button" popoverTarget="more-menu" aria-label="More" title="More"><MoreVertical size={18} /></button>
       <div id="more-menu" className="menu" popover="auto" ref={menu} onToggle={getReady}>
         <button onClick={() => startRefresh(() => router.refresh())}><RefreshCw className={refreshing ? "spin" : ""} size={16} />Refresh prices</button>

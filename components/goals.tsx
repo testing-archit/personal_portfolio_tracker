@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { removeGoal, saveGoal } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Dialog } from "@/components/dialog";
+import { RowMenu } from "@/components/row-menu";
 import { useAction } from "@/components/toast";
 import { daysBetween } from "@/lib/dates";
 import { compactInr, friendlyDate, inr } from "@/lib/format";
@@ -64,7 +65,7 @@ export function Goals({ goals, funds, today }: { goals: Goal[]; funds: GoalFund[
             const needed = months > 0 ? monthlyNeeded(goal.target_amount, current, rate, months) : null;
             return (
               <li key={goal.id}>
-                <div className="goal-head"><Ring share={share} label={`Progress to ${goal.name}`} /><div><strong>{goal.name}</strong><p><span className="money">{compactInr(goal.target_amount)}</span> by {friendlyDate(goal.target_date)}</p><p>{months > 0 ? `${timeLeft(months)} left, ` : ""}{goal.instruments.length ? own.map((fund) => fund.name).join(", ") || "no holdings" : "whole portfolio"}</p></div><button className="icon-button" aria-label={`Edit goal ${goal.name}`} title="Edit" onClick={() => setEditing(goal)}><Pencil size={15} /></button><button className="icon-button" aria-label={`Remove goal ${goal.name}`} title="Remove" disabled={pending} onClick={() => run(() => removeGoal(goal.id))}><Trash2 size={15} /></button></div>
+                <div className="goal-head"><Ring share={share} label={`Progress to ${goal.name}`} /><div><strong>{goal.name}</strong><p><span className="money">{compactInr(goal.target_amount)}</span> by {friendlyDate(goal.target_date)}</p><p>{months > 0 ? `${timeLeft(months)} left, ` : ""}{goal.instruments.length ? own.map((fund) => fund.name).join(", ") || "no holdings" : "whole portfolio"}</p></div><RowMenu name={goal.name} disabled={pending} actions={[{ label: "Edit", icon: Pencil, act: () => setEditing(goal) }, { label: "Remove", icon: Trash2, act: () => run(() => removeGoal(goal.id)) }]} /></div>
                 {months > 0 && share < 100 ? <Path current={current} target={goal.target_amount} monthly={needed ?? 0} rate={rate} months={months} /> : null}
                 <p className="goal-need">{share >= 100 ? <strong className="up">You&apos;ve reached it</strong> : needed === null ? <strong>The date has passed</strong> : needed === 0 ? <strong>On track without adding more</strong> : <><strong className="money">{inr.format(Math.ceil(needed / 100) * 100)}</strong> a month gets you there</>}</p>
                 {needed && share < 100 ? <p className={`goal-pace${lately * 1.1 >= needed ? "" : " behind"}`}>{lately * 1.1 >= needed ? "On track: you" : "Behind: you"} put in <span className="money">{inr.format(lately)}</span> a month lately</p> : null}

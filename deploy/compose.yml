@@ -21,6 +21,7 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-} # Optional: turns on the evening summary.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-} # Phone notifications; made by init-env.sh.
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      NINJAS_API_KEY: ${NINJAS_API_KEY:-} # Optional: daily closes for crude and metals when the live sources fail.
     labels: { com.centurylinklabs.watchtower.enable: "true" } # Pulls each new release.
     depends_on: [folio-gateway]
     healthcheck:

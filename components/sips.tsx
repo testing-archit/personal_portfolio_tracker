@@ -6,6 +6,7 @@ import { changeSip, updateSip } from "@/app/actions";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/badge";
 import { Dialog } from "@/components/dialog";
+import { RowMenu } from "@/components/row-menu";
 import { useAction } from "@/components/toast";
 import { addDays, addMonths } from "@/lib/dates";
 import { friendlyDate, inr, MONTHS } from "@/lib/format";
@@ -37,9 +38,7 @@ export function Sips({ sips, today }: { sips: Sip[]; today: string }) {
               <li key={sip.id} className={sip.paused ? "faded" : ""}>
                 <Badge name={sip.short_name} category={sip.category} />
                 <span className="grow"><strong>{sip.short_name}</strong><small><span className="money">{inr.format(sip.amount)}</span> on day {Number(sip.start_date.slice(8))}{sip.step_up ? `, up ${sip.step_up}% a year` : ""}{sip.paused ? ", paused" : ""}</small></span>
-                <button className="icon-button" title="Edit" aria-label={`Edit SIP, ${sip.short_name}`} onClick={() => setEditing(sip)}><Pencil size={15} /></button>
-                <button className="icon-button" title={sip.paused ? "Resume" : "Pause"} aria-label={`${sip.paused ? "Resume" : "Pause"} SIP, ${sip.short_name}`} disabled={pending} onClick={() => run(() => changeSip(sip.id, sip.paused ? "resume" : "pause"))}>{sip.paused ? <Play size={15} /> : <Pause size={15} />}</button>
-                <button className="icon-button" title="Remove" aria-label={`Remove SIP, ${sip.short_name}`} disabled={pending} onClick={() => run(() => changeSip(sip.id, "remove"))}><Trash2 size={15} /></button>
+                <RowMenu name={sip.short_name} disabled={pending} actions={[{ label: "Edit", icon: Pencil, act: () => setEditing(sip) }, { label: sip.paused ? "Resume" : "Pause", icon: sip.paused ? Play : Pause, act: () => run(() => changeSip(sip.id, sip.paused ? "resume" : "pause")) }, { label: "Remove", icon: Trash2, act: () => run(() => changeSip(sip.id, "remove")) }]} />
               </li>
             ))}
           </ul>

@@ -7,6 +7,7 @@ import { removeHolding, removePurchases, removeSale, addSale, updatePurchase } f
 import { ActionForm } from "@/components/action-form";
 import { AddHolding } from "@/components/add-holding";
 import { Dialog } from "@/components/dialog";
+import { RowMenu } from "@/components/row-menu";
 import { useAction } from "@/components/toast";
 import { friendlyDate, inr, inrExact, signedInr, signedPercent, tone } from "@/lib/format";
 import type { Holding, Purchase } from "@/lib/types";
@@ -44,8 +45,7 @@ export function Purchases({ holding }: { holding: Holding }) {
                 <td className="c-move money">{inr.format(purchase.value)}</td>
                 <td className={colour}><span className="money">{signedInr(gain)}</span><small className={colour}>{signedPercent((gain / purchase.amount) * 100)}</small></td>
                 <td className="row-actions">
-                  <button className="icon-button" aria-label={`Edit purchase, ${when}`} title="Edit" onClick={() => setEditing(purchase)}><Pencil size={15} /></button>
-                  <button className="icon-button" aria-label={`Remove purchase, ${when}`} title="Remove" disabled={pending} onClick={() => remove(purchase)}><Trash2 size={15} /></button>
+                  <RowMenu name={when === "No date" ? "This purchase" : `Purchase, ${when}`} disabled={pending} actions={[{ label: "Edit", icon: Pencil, act: () => setEditing(purchase) }, { label: "Remove", icon: Trash2, act: () => remove(purchase) }]} />
                 </td>
               </tr>
             );
@@ -108,7 +108,7 @@ export function Sales({ holding }: { holding: Holding }) {
               <td className="c-invested">{inrExact.format(sale.price)}</td>
               <td className="money">{inr.format(received)}</td>
               <td className={tone(gain)}><span className="money">{signedInr(gain)}</span></td>
-              <td className="row-actions"><button className="icon-button" aria-label={`Remove sale, ${friendlyDate(sale.sale_date)}`} title="Remove" disabled={pending} onClick={() => run(() => removeSale(sale.id))}><Trash2 size={15} /></button></td>
+              <td className="row-actions"><RowMenu name={`Sale, ${friendlyDate(sale.sale_date)}`} disabled={pending} actions={[{ label: "Remove", icon: Trash2, act: () => run(() => removeSale(sale.id)) }]} /></td>
             </tr>
           );
         })}</tbody>

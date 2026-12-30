@@ -81,12 +81,14 @@ function FaceId() {
 export function Settings({ settings, publicKey, onClose }: { settings: Choices; publicKey: string | null; onClose: () => void }) {
   const { pending, run } = useAction();
   const [large, setLarge] = useState(() => localStorage.getItem("folio-large") === "1");
+  const [light, setLight] = useState(() => document.documentElement.dataset.theme === "light");
   return (
     <Dialog title="Settings" onClose={onClose}>
       <div className="switches">
         <Notifications publicKey={publicKey} />
         <FaceId />
         <Switch label="Quiet mode" note="Weekly figures instead of daily ones, here and in your summaries" on={!!settings.quiet} disabled={pending} onChange={(quiet) => run(() => saveSettings({ quiet }))} />
+        <Switch label="Light mode" note="Only on this device" on={light} onChange={(on) => { setLight(on); localStorage.setItem("folio-theme", on ? "light" : "dark"); document.documentElement.dataset.theme = on ? "light" : "dark"; }} />
         <Switch label="Large text" note="Only on this device" on={large} onChange={(on) => { setLarge(on); localStorage.setItem("folio-large", on ? "1" : "0"); document.documentElement.toggleAttribute("data-large", on); }} />
         <label className="switch"><span><strong>Language</strong><small>Menus, headings and labels. Longer text stays in English</small></span><select value={settings.language ?? "en"} disabled={pending} onChange={(event) => run(() => saveSettings({ language: event.target.value === "hi" ? "hi" : "en" }))}><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
       </div>

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ChevronRight, ReceiptText } from "lucide-react";
 import { AddHolding } from "@/components/add-holding";
 import { Allocation } from "@/components/allocation";
 import { Calendar } from "@/components/calendar";
@@ -10,6 +11,7 @@ import { Heatmap } from "@/components/heatmap";
 import { Hero } from "@/components/hero";
 import { Holdings } from "@/components/holdings";
 import { Mix } from "@/components/mix";
+import { QuickLink } from "@/components/quick-link";
 import { Sips } from "@/components/sips";
 import { TabPanel } from "@/components/tabs";
 import { Term } from "@/components/term";
@@ -91,13 +93,13 @@ export default async function Dashboard() {
       <Header portfolio={{ ...portfolio, holdings }} />
       <div className="wrap">
         <TabPanel id="holdings">
-          <Today greeting={greeting} quiet={quiet} why={whyItMoved(holdings)} soon={soon} sip={nextSip} marks={milestones(series, start, today)} months={streak(all, today)} past={onThisDay(series, today)} now={current} year={today.slice(5, 7) === "12" ? "Your year so far" : today.slice(5, 7) === "01" ? `Your ${Number(today.slice(0, 4)) - 1}` : null} />
           <Hero series={series} nifty={nifty} current={current} invested={invested}>
             <dl className="hero-stats">
               {quiet ? (week ? <div><dt>This week</dt><dd className={tone(week.amount)}><span className="money">{signedInr(week.amount)}</span><small>{signedPercent(week.percent)}</small></dd></div> : null) : latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={tone(latest.amount)}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}
               {niftyPercent !== null ? <div><dt>Against Nifty 50</dt><dd className={overall >= niftyPercent ? "up" : "down"}>{Math.abs(overall - niftyPercent).toFixed(1)}% {overall >= niftyPercent ? "ahead" : "behind"}</dd></div> : null}
             </dl>
           </Hero>
+          <Today greeting={greeting} quiet={quiet} why={whyItMoved(holdings)} soon={soon} sip={nextSip} marks={milestones(series, start, today)} months={streak(all, today)} past={onThisDay(series, today)} now={current} year={today.slice(5, 7) === "12" ? "Your year so far" : today.slice(5, 7) === "01" ? `Your ${Number(today.slice(0, 4)) - 1}` : null} />
           <Holdings holdings={holdings} quiet={quiet} />
           <div className="pair"><Heatmap holdings={holdings} /><Allocation holdings={holdings} current={current} /></div>
         </TabPanel>
@@ -108,9 +110,10 @@ export default async function Dashboard() {
             <div><dt>Best point</dt><dd className={gainOf(best) >= 0 ? "up" : "down"}><span className="money">{signedInr(gainOf(best))}</span></dd><dd className="note">{friendlyDate(best.date)}</dd></div>
             <div><dt>Worst point</dt><dd className={gainOf(worst) >= 0 ? "up" : "down"}><span className="money">{signedInr(gainOf(worst))}</span></dd><dd className="note">{friendlyDate(worst.date)}</dd></div>
           </dl>
+          <QuickLink className="card fold-link" href="/tax"><ReceiptText size={20} aria-hidden="true" /><span className="grow"><h2>Tax</h2><p>Tax-free gains left this year, and what selling would cost</p></span><ChevronRight size={18} aria-hidden="true" /></QuickLink>
           <Contribution holdings={holdings} />
           <Calendar movements={movements} />
-          <Suspense fallback={<div className="skeleton" />}><Xray holdings={holdings} all={all} today={today} /></Suspense>
+          <Suspense fallback={<div className="skeleton short" />}><Xray holdings={holdings} all={all} today={today} /></Suspense>
         </TabPanel>
         <TabPanel id="planner"><Sips sips={sips} today={today} /><Goals goals={goals} funds={goalFunds} today={today} /><Calculators current={Math.round(current)} monthly={Math.round(goalFunds.reduce((sum, fund) => sum + fund.monthly, 0) / 500) * 500 || 5000} today={today} inflation={inflation.length ? inflation.slice(-10).reduce((sum, item) => sum + item.percent, 0) / inflation.slice(-10).length : 5} /><Mix key={holdings.map((item) => item.category).join()} holdings={holdings} current={current} settings={portfolio.settings} /></TabPanel>
       </div>
