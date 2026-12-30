@@ -9,7 +9,7 @@ x-common: &common
 services:
   folio:
     <<: *common
-    image: ${FOLIO_IMAGE:-ghcr.io/testing-archit/personal_portfolio_tracker:latest}
+    image: ${FOLIO_IMAGE:-ghcr.io/testing-archit/folio:latest}
     init: true
     mem_limit: 300m
     cap_drop: [ALL]

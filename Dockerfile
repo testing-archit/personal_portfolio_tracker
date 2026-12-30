@@ -14,6 +14,7 @@ RUN rm -rf .next/standalone/node_modules/@img .next/standalone/node_modules/shar
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+LABEL org.opencontainers.image.source=https://github.com/testing-archit/personal_portfolio_tracker
 ARG BUILD=dev
 ENV BUILD_SHA=$BUILD
 COPY --from=build --chown=node:node /app/.next/standalone ./

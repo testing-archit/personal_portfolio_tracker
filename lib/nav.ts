@@ -10,12 +10,9 @@ export type LatestFundNav = {
   nav: number;
 };
 
-// Vercel's free plan doesn't give background revalidation of `fetch` caching any
-// reliability guarantee for a low-traffic app like this one: if a single revalidation
-// fails, the stale response can be served indefinitely with nothing visibly wrong.
-// Traffic here is low enough that hitting upstream on every render is cheap, so every
-// market-data fetch below opts out of the cache entirely instead of trusting a revalidate
-// window we can't observe.
+// A cached price whose refresh fails can keep being served with nothing visibly wrong.
+// Traffic here is low enough that asking upstream on every render is cheap, so every
+// market-data fetch below skips the cache.
 const NO_STORE = { cache: "no-store" as const };
 
 // portal.amfiindia.com in particular is slow and inconsistent — the same request can take
@@ -285,9 +282,8 @@ export type MarketData = {
 
 // Fetched once per render and shared by enrichFund/enrichEtf/getPortfolioSeries below,
 // instead of each of them independently re-fetching the same scheme code or symbol.
-// Halving the number of outbound requests matters on Vercel's free plan: it keeps the
-// function comfortably under the execution-time cap even when upstream is slow, and
-// it's kinder to mfapi.in/Yahoo, which have no authenticated, higher-rate-limit tier here.
+// Fewer requests keep the page quick when upstream is slow, and are kinder to
+// mfapi.in/Yahoo, which have no authenticated, higher-rate-limit tier here.
 export async function loadMarketData(funds: Fund[], etfs: Etf[]): Promise<MarketData> {
   const schemeCodes = [...new Set(funds.map((fund) => fund.scheme_code))];
   const symbols = [...new Set(etfs.map((etf) => etf.symbol))];

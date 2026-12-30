@@ -1,36 +1,40 @@
 # Folio
 
-A private, self-hosted mutual-fund portfolio tracker built with Next.js 16, Supabase Auth/Postgres, and daily NAV data from MFAPI's public AMFI-backed feed.
+[![CI/CD](https://github.com/testing-archit/personal_portfolio_tracker/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/testing-archit/personal_portfolio_tracker/actions/workflows/ci-cd.yml)
 
-## Included
+A private, self-hosted tracker for mutual funds and ETFs, live at [portfolio.architgupta.tech](https://portfolio.architgupta.tech) (sign-in required).
 
-- Email/password login with cookie-based Supabase SSR auth
-- Row-level security so each user only sees their own holdings
-- The four screenshot purchases already mapped to AMFI scheme codes
-- Latest and purchase-date NAV lookup plus market-priced ETF holdings
-- Current value, return, allocation, responsive holdings table, add/remove flows
-- Interactive SIP projection, portfolio search/filter/sort, and CSV export
-- Privacy mode, printable reports, return attribution, and rebalancing sandbox
-- Exact-unit support; until units are entered, values are clearly marked as estimates
+## Features
+
+- Current value, returns, allocation and a daily movement calendar
+- Latest official AMFI NAVs, and NSE prices for ETFs
+- SIP projection, rebalancing sandbox and return attribution
+- Search, filters, sorting, CSV export and printable reports
+- Dark mode, privacy mode and a mobile layout
+- Separate accounts: Postgres row-level security lets each user see only their own holdings
+
+## How it works
+
+| Part | What runs it |
+|---|---|
+| App | Next.js 16, React 19 |
+| Sign-in | Supabase Auth, self-hosted; public sign-up is off |
+| Data | Postgres 17 through PostgREST |
+| Prices | [AMFI](https://www.amfiindia.com) for the latest NAV, [mfapi.in](https://www.mfapi.in) for history, Yahoo Finance for ETFs |
+| Hosting | Docker Compose behind Caddy; only the app is reachable from outside |
+
+Prices are fetched each time the dashboard loads. Funds publish one NAV per business day, usually late in the evening. Exact returns need the allotted units and purchase NAV from the fund statement. Until those are entered, units are estimated from the NAV on the purchase date and marked as estimates.
 
 ## Local setup
 
-1. Create a Supabase project.
-2. Run `supabase/migrations/202608060001_create_funds.sql` in the Supabase SQL Editor.
-3. In Authentication → Users, create the login email and password (disable public signups if this is a one-person app).
-4. Copy `.env.example` to `.env.local` and add the project URL and publishable key.
-5. Run `npm install`, then `npm run dev`.
-6. Sign in and click **Load my 4 purchases** once.
+1. Create a Supabase project and run both files in `supabase/migrations/` in its SQL editor.
+2. In Authentication → Users, create a login. Turn off public sign-up.
+3. Copy `.env.example` to `.env.local` and add the project URL and publishable key.
+4. Run `npm install`, then `npm run dev`.
 
 ## Deployment
 
-Runs with Docker Compose at https://portfolio.architgupta.tech, with its own Postgres, Supabase Auth and PostgREST. Everything is in `deploy/`:
-
-- **App changes deploy themselves.** `.github/workflows/ci-cd.yml` checks every push and pull request. When `main` passes, it publishes the image and Watchtower on the server pulls it.
-- **Changes in `deploy/` or `supabase/migrations/` do not.** Run `./deploy/deploy.sh`, and for a migration run it before pushing the code that needs it.
-- `backup.sh` runs nightly from cron on the server.
-- Secrets are generated on the server in `/srv/folio/.env` and are never committed. Public sign-up is off.
-
-## Data note
-
-Mutual funds do not trade with tick-by-tick prices. NAVs normally update once per business day. The app checks the upstream feed hourly and serves the most recently published NAV. Exact returns require the allotted units or the final purchase NAV from the fund statement; otherwise the app estimates units from the purchase-date NAV.
+- **App changes deploy themselves.** [`ci-cd.yml`](.github/workflows/ci-cd.yml) lints and type-checks every push and pull request, then starts the whole stack from an empty database and tries signing in, adding a fund and reading another user's data. When `main` passes, it publishes the image and Watchtower on the server pulls it.
+- **Changes in `deploy/` or `supabase/migrations/` do not.** Run `./deploy/deploy.sh`. For a migration, run it before pushing the code that needs it.
+- **Backups** run nightly from cron (`deploy/backup.sh`), with a copy in Cloud Storage.
+- **Secrets** are generated on the server and never committed.

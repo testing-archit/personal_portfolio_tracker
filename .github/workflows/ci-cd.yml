@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop halfway through a release
 
 env:
-  IMAGE: ghcr.io/testing-archit/personal_portfolio_tracker
+  IMAGE: ghcr.io/testing-archit/folio
   URL: https://portfolio.architgupta.tech
 
 jobs:
