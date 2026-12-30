@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Your mutual funds and ETFs",
     start_url: "/",
     display: "standalone",
-    background_color: "#0e1116",
+    background_color: "#2450d3",
     theme_color: "#1c2027",
     icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png" }, { src: "/icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" }],
   };
