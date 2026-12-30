@@ -3,6 +3,12 @@
 <img src="app/icon.png" alt="" width="96">
 
 [![CI/CD](https://github.com/testing-archit/personal_portfolio_tracker/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/testing-archit/personal_portfolio_tracker/actions/workflows/ci-cd.yml)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-087ea4?logo=react&logoColor=white)
+![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
+![PostgreSQL 19](https://img.shields.io/badge/PostgreSQL-19-4169e1?logo=postgresql&logoColor=white)
+![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker&logoColor=white)
+![PWA installable](https://img.shields.io/badge/PWA-installable-5a0fc8?logo=pwa&logoColor=white)
 
 Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual funds, ETFs and everything else you own, live at [portfolio.architgupta.tech](https://portfolio.architgupta.tech) (sign-in required).
 
