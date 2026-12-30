@@ -333,6 +333,52 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 .story-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .story-foot .quiet-button:first-child { margin-right: auto; }
 
+/* Inside the funds */
+.term { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: underline dotted color-mix(in srgb, currentColor 50%, transparent); text-underline-offset: 4px; cursor: help; }
+.term-card { position: fixed; inset: auto; margin: 0; position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block; width: 280px; max-width: calc(100vw - 24px); padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); color: var(--ink-2); font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-align: left; white-space: normal; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); }
+.term-card strong { display: block; margin-bottom: 3px; color: var(--ink); font-size: 13px; font-weight: 600; }
+@supports not (position-area: bottom) { .term-card { inset: 0; margin: auto; height: max-content; } }
+.muted { color: var(--ink-2); }
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px 28px; }
+.checks li { display: flex; gap: 10px; }
+.checks svg { flex: none; margin-top: 1px; padding: 2px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.checks .warn svg { background: color-mix(in srgb, #f0b429 22%, transparent); color: #f0b429; }
+.checks strong { font-weight: 600; }
+.checks p { color: var(--ink-2); font-size: 13px; }
+.look { display: grid; grid-template-columns: 3fr 2fr; gap: 32px; }
+.look h3 { font-size: 13px; font-weight: 600; }
+.company-bars { display: grid; gap: 11px; }
+.company-bars p { display: flex; justify-content: space-between; gap: 12px; }
+.company-bars b { font-weight: 600; }
+.company-bars small { color: var(--ink-2); font-size: 12px; }
+.bar-line { height: 7px; margin: 5px 0 3px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
+.bar-line i { display: block; height: 100%; border-radius: 4px; background: var(--accent); animation: grow 0.7s calc(var(--i, 0) * 40ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.safe .bar-line { height: 14px; }
+.safe .bar-line i { transition: width 0.25s; }
+.pairs li + li { border-top: 1px solid var(--rule); }
+.pairs summary { display: flex; align-items: center; gap: 14px; padding: 10px 0; cursor: pointer; list-style: none; }
+.pairs summary::-webkit-details-marker { display: none; }
+.pairs summary strong { font-weight: 600; }
+.pairs details[open] { padding-bottom: 12px; }
+.pairs th { background: none; white-space: normal; }
+.pairs th:first-child, .pairs td:first-child { padding-left: 0; }
+.venn { display: flex; width: 56px; }
+.venn i { width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.venn i + i { background: color-mix(in srgb, #f0b429 55%, transparent); }
+.lines.tight { margin: 10px 0; }
+.lines.tight li { padding: 6px 0; }
+.crash-line { display: block; width: 100%; height: 90px; margin-top: 10px; color: var(--down); }
+.crash-line .edge, .rank-line .edge { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.crash-line .zero { stroke: var(--ink-2); stroke-dasharray: 4 4; opacity: 0.5; }
+.rolling-bars { position: relative; display: flex; gap: 1px; height: 130px; }
+.rolling-bars i { position: relative; flex: 1; min-width: 0; border-radius: 1px; }
+.rolling-bars .rise { background: var(--up-fill); }
+.rolling-bars .fall { background: var(--down-fill); }
+.fall-line { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--ink-2); }
+.rank-line { margin-top: 12px; color: var(--ink-2); }
+.rank-line strong { color: var(--ink); }
+.rank-line svg { display: block; width: 100%; height: 60px; margin-top: 6px; color: var(--accent); }
+
 /* Opening of the Home Screen app. Transforms and opacity only, so it stays smooth while the page loads. */
 .opening { display: none; }
 [data-opening] .opening { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden; background: #2450d3; color: #fff; animation: opening-end 0.45s 2.45s cubic-bezier(0.6, 0, 0.8, 0.3) forwards; }
@@ -614,7 +660,7 @@ dialog::backdrop { background: rgb(16 24 40 / 0.45); }
   .named { gap: 10px; }
   .tab-line { inset: 0 25% auto; }
   .topbar { view-transition-name: none; }
-  .grid, .grid.even, .sip-layout { grid-template-columns: minmax(0, 1fr); }
+  .grid, .grid.even, .sip-layout, .look { grid-template-columns: minmax(0, 1fr); }
   .summary { grid-template-columns: 1fr 1fr; gap: 14px 0; }
   .summary div:nth-child(odd) { padding-left: 0; border-left: 0; }
   .summary dd { font-size: 17px; }

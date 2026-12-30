@@ -3,13 +3,16 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AboutFund, CategoryCard } from "@/components/fund-details";
 import { Badge } from "@/components/badge";
+import { FundHistory } from "@/components/fund-history";
 import { Header } from "@/components/header";
 import { PriceChart } from "@/components/price-chart";
 import { Purchases, RemoveHolding, Sales } from "@/components/purchases";
 import { Rolling } from "@/components/rolling";
+import { Term } from "@/components/term";
 import { Unavailable } from "@/components/unavailable";
 import { addMonths, daysBetween, indiaDate } from "@/lib/dates";
 import { friendlyDate, inr, inrExact, shortDate, signedInr, signedPercent } from "@/lib/format";
+import { rollingReturns, worstFall } from "@/lib/history";
 import { loadPortfolio } from "@/lib/load";
 import { loadDetails } from "@/lib/details";
 import { loadPrices, NIFTY } from "@/lib/market";
@@ -29,7 +32,13 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
   const holding = portfolio.all.find((item) => item.id === decodeURIComponent(id));
   if (!holding) notFound();
 
-  const [history, details] = await Promise.all([loadPrices(supabase, [holding.instrument, NIFTY], null), loadDetails(supabase, holding.instrument)]);
+  const details = await loadDetails(supabase, holding.instrument);
+  const own = details.facts?.benchmarkCode ? `mf:${details.facts.benchmarkCode}` : null;
+  const [history, { data: ranks }] = await Promise.all([
+    loadPrices(supabase, [holding.instrument, NIFTY, ...(own ? [own] : [])], null),
+    supabase.from("fund_ranks").select("date,place,of").eq("instrument", holding.instrument).eq("years", 1).order("date"),
+  ]);
+  const benchmark = own ? (history.get(own) ?? []) : [];
   const points = history.get(holding.instrument) ?? [];
   const nifty = history.get(NIFTY) ?? [];
   const isFund = holding.instrumentType === "mutual_fund";
@@ -50,7 +59,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
     ["Units", <span key="u" className="money">{holding.units ? `${holding.isEstimated ? "about " : ""}${holding.units.toLocaleString("en-IN", { maximumFractionDigits: 3 })}` : "Unknown"}</span>],
     [`Average ${unit} paid`, holding.averagePrice ? inrExact.format(holding.averagePrice) : "Unknown"],
     [`Latest ${unit}`, holding.price ? <>{inrExact.format(holding.price)}<small>{holding.priceDate ? friendlyDate(holding.priceDate) : ""}</small></> : "Unavailable"],
-    ["Yearly return (XIRR)", holding.xirr === null ? (holding.firstDate ? "After a month" : "Needs a purchase date") : <>{signedPercent(holding.xirr, 1)}{early ? <small>Early figure, held under a year</small> : null}</>],
+    ["Yearly return", holding.xirr === null ? (holding.firstDate ? "After a month" : "Needs a purchase date") : <>{signedPercent(holding.xirr, 1)}{early ? <small>Early figure, held under a year</small> : null}</>],
   ];
   if (since.length > 1 && holding.firstDate) facts.push(["Range since you bought", `${inrExact.format(Math.min(...since))} to ${inrExact.format(Math.max(...since))}`]);
   if (taxed.length) facts.push(["Long-term for tax", upcoming.length === 0 ? "All units" : <>{upcoming.length < taxed.length ? `${taxed.filter((lot) => lot.on <= today).reduce((sum, lot) => sum + lot.units, 0).toLocaleString("en-IN", { maximumFractionDigits: 3 })} units now` : "None yet"}<small>Next on {friendlyDate(upcoming[0].on)}</small></>]);
@@ -73,11 +82,10 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
           {points.length > 1 ? <PriceChart points={points} purchases={holding.purchases} title={isFund ? "NAV" : "Price"} /> : <section className="card"><p className="hint">No price history yet. It usually appears by tomorrow morning.</p></section>}
           <section className="card">
             <div className="card-head"><h2>{isFund ? "Fund" : "ETF"} returns</h2></div>
-            <table className="returns"><thead><tr><th>Period</th><th>{isFund ? "Fund" : "ETF"}</th><th>Nifty 50</th></tr></thead><tbody>
+            <table className="returns"><thead><tr><th>Period</th><th>{isFund ? "Fund" : "ETF"}</th><th>Nifty 50</th>{benchmark.length ? <th><Term word="benchmark">{details.facts!.benchmark}</Term></th> : null}</tr></thead><tbody>
               {PERIODS.map(([length, label]) => {
-                const own = periodReturn(points, length);
-                const index = periodReturn(nifty, length);
-                return <tr key={label}><td>{label}</td>{[own, index].map((value, i) => <td key={i} className={value === null ? "" : value >= 0 ? "up" : "down"}>{value === null ? "Too new" : signedPercent(value, 1)}</td>)}</tr>;
+                const values = [periodReturn(points, length), periodReturn(nifty, length), ...(benchmark.length ? [periodReturn(benchmark, length)] : [])];
+                return <tr key={label}><td>{label}</td>{values.map((value, i) => <td key={i} className={value === null ? "" : value >= 0 ? "up" : "down"}>{value === null ? "Too new" : signedPercent(value, 1)}</td>)}</tr>;
               })}
             </tbody></table>
             {yearRange ? <div className="year-range"><p>Past year</p><div><i style={{ left: `${yearRange.at}%` }} /></div><p><span>Low {inrExact.format(yearRange.low)}</span><span>High {inrExact.format(yearRange.high)}</span></p></div> : null}
@@ -87,11 +95,12 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
           {isFund ? <AboutFund facts={details.facts} value={holding.currentValue} /> : null}
           <CategoryCard category={holding.category} facts={details.facts} peers={details.peers} />
         </div>
+        <FundHistory rolling={[1, 3, 5].map((years) => ({ years, returns: rollingReturns(points, years) }))} fall={worstFall(points)} ranks={ranks ?? []} />
         <Purchases holding={holding} />
         <Sales holding={holding} />
         <section className="card detail"><dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><RemoveHolding holding={holding} /></section>
       </div>
-      <footer><p>Past returns don&apos;t tell you future ones. Index returns leave out dividends.</p></footer>
+      <footer><p>Past returns don&apos;t tell you future ones. The Nifty 50 leaves out dividends. A fund&apos;s own benchmark is shown through an index fund that follows it.</p></footer>
     </main>
   );
 }

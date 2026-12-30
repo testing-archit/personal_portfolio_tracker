@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { AddHolding } from "@/components/add-holding";
 import { Allocation } from "@/components/allocation";
 import { Calendar } from "@/components/calendar";
@@ -10,8 +11,10 @@ import { Holdings } from "@/components/holdings";
 import { Mix } from "@/components/mix";
 import { Sips } from "@/components/sips";
 import { TabPanel } from "@/components/tabs";
+import { Term } from "@/components/term";
 import { Today } from "@/components/today";
 import { Unavailable } from "@/components/unavailable";
+import { Xray } from "@/components/xray";
 import { APP_NAME } from "@/lib/brand";
 import { addDays, daysBetween, indiaDate } from "@/lib/dates";
 import { friendlyDate, shortDate, signedInr, signedPercent } from "@/lib/format";
@@ -92,13 +95,14 @@ export default async function Dashboard() {
         </TabPanel>
         <TabPanel id="analysis">
           <dl className="card summary">
-            <div><dt>Yearly return (XIRR)</dt>{yearly === null ? <><dd>Not yet</dd><dd className="note">Needs a month of history</dd></> : <><dd className={yearly >= 0 ? "up" : "down"}>{signedPercent(yearly, 1)}</dd><dd className="note">{undated.length ? `Leaves out ${undated.length === 1 ? undated[0].short_name : `${undated.length} holdings`}: no purchase date` : months < 12 ? `Early figure, from ${months} month${months === 1 ? "" : "s"}` : "Counts when you invested"}</dd></>}</div>
+            <div><dt><Term word="xirr" /></dt>{yearly === null ? <><dd>Not yet</dd><dd className="note">Needs a month of history</dd></> : <><dd className={yearly >= 0 ? "up" : "down"}>{signedPercent(yearly, 1)}</dd><dd className="note">{undated.length ? `Leaves out ${undated.length === 1 ? undated[0].short_name : `${undated.length} holdings`}: no purchase date` : months < 12 ? `Early figure, from ${months} month${months === 1 ? "" : "s"}` : "Counts when you invested"}</dd></>}</div>
             {niftyPercent !== null ? <div><dt>Compared with Nifty 50</dt><dd className={overall >= niftyPercent ? "up" : "down"}>{Math.abs(overall - niftyPercent).toFixed(1)}% {overall >= niftyPercent ? "ahead" : "behind"}</dd><dd className="note">You {signedPercent(overall, 1)}, index {signedPercent(niftyPercent, 1)}</dd></div> : null}
             <div><dt>Best point</dt><dd className={gainOf(best) >= 0 ? "up" : "down"}><span className="money">{signedInr(gainOf(best))}</span></dd><dd className="note">{friendlyDate(best.date)}</dd></div>
             <div><dt>Worst point</dt><dd className={gainOf(worst) >= 0 ? "up" : "down"}><span className="money">{signedInr(gainOf(worst))}</span></dd><dd className="note">{friendlyDate(worst.date)}</dd></div>
           </dl>
           <Contribution holdings={holdings} />
           <Calendar movements={movements} />
+          <Suspense fallback={<div className="skeleton" />}><Xray holdings={holdings} flows={all.flatMap((holding) => holding.flows)} today={today} /></Suspense>
         </TabPanel>
         <TabPanel id="planner"><Sips sips={sips} today={today} /><Goals goals={goals} current={current} today={today} /><Mix key={holdings.map((item) => item.category).join()} holdings={holdings} current={current} /></TabPanel>
       </div>

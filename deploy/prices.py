@@ -80,7 +80,7 @@ def full_history(code):
 
 def yahoo(instrument, new):
     ticker = "^NSEI" if instrument == NIFTY else instrument[4:] + ".NS"
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ticker)}?range={'5y' if new else '1mo'}&interval=1d"
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ticker)}?{f'period1=1546300800&period2={int(time.time())}' if new else 'range=1mo'}&interval=1d"
     result = json.loads(get(url, 30))["chart"]["result"][0]
     closes = result["indicators"]["quote"][0]["close"]
     return [(instrument, datetime.fromtimestamp(t, IST).date(), c) for t, c in zip(result["timestamp"], closes) if c]
@@ -96,12 +96,18 @@ def save(points):
     return len(points)
 
 
+# Always kept, for the crash test: indexes by company size, and a bond fund. Gold is the ETF added below.
+STANDINS = {"147622", "147623", "147625", "147666", "120716", "118987"}
+
+
 def update_prices():
     known = {r["instrument"]: date.fromisoformat(r["latest"]) for r in rows("select instrument, max(date) latest from public.prices group by 1")}
     codes = {str(r["scheme_code"]) for r in rows("select scheme_code from public.funds union select scheme_code from public.sips where not paused union "
                                                 "select (data->>'benchmarkCode')::bigint from public.fund_details where data->>'benchmarkCode' is not null")}
     # Symbols are typed in by users, so only plain ones go into an address.
     etfs = {f"etf:{r['symbol']}" for r in rows("select distinct symbol from public.etfs") if re.fullmatch(r"[A-Z0-9&_-]{1,24}", r["symbol"])}
+    codes |= STANDINS
+    etfs.add("etf:GOLDBEES")
     total = 0
     for code in sorted(codes):
         if f"mf:{code}" not in known:
@@ -248,6 +254,15 @@ def note_changes(fresh, ready):
         "copy seen from stdin;\n" + "".join(f"{key}\t{TODAY}\t{field}\t{clean(before)}\t{clean(after)}\n" for key, field, before, after in events) + "\\.\n"
         "copy placed from stdin;\n" + "".join(f"{key}\t{TODAY}\t{years}\t{place}\t{of}\n" for key, years, place, of in ranks) + "\\.\n"
         "insert into public.fund_events select * from seen on conflict do nothing; insert into public.fund_ranks select * from placed on conflict do nothing; commit;")
+
+
+def update_inflation():
+    """Yearly inflation from the World Bank, looked up once a week."""
+    if rows("select 1 from public.fund_details where key = 'rates:inflation' and updated_at > now() - interval '7 days'"):
+        return
+    found = json.loads(get("https://api.worldbank.org/v2/country/IN/indicator/FP.CPI.TOTL.ZG?format=json&per_page=30", 30))[1]
+    data = json.dumps({r["date"]: round(r["value"], 2) for r in found if r["value"] is not None})
+    sql(f"insert into public.fund_details (key, data) values ('rates:inflation', '{data}') on conflict (key) do update set data = excluded.data, updated_at = now();")
 
 
 def update_details(only_new=False):
@@ -462,6 +477,7 @@ if __name__ == "__main__":
     count = update_prices()
     instalments_added = attempt("SIP instalments", add_instalments) or 0
     details = attempt("fund details", lambda: update_details(only_new)) or 0
+    attempt("inflation", update_inflation)
     messages = 0 if only_new else send_summaries()
     sys.modules["prices"] = sys.modules["__main__"]
     import notices
