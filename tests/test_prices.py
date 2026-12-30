@@ -29,5 +29,19 @@ class Summary(unittest.TestCase):
         self.assertEqual([prices.rupees(v) for v in (5, 1000, 102301, 12345678)], ["₹5", "₹1,000", "₹1,02,301", "₹1,23,45,678"])
 
 
+class Details(unittest.TestCase):
+    def test_finds_the_fund_despite_different_naming(self):
+        schemes = [dict(c=str(i), n=n) for i, n in enumerate(["Whiteoak Capital Large & Mid Cap Growth Direct Plan", "Whiteoak Capital Mid Cap IDCW Payout Direct Plan",
+                   "Whiteoak Capital Mid Cap Growth Direct Plan", "TrustMF Small Cap Growth Direct Plan"])]
+        self.assertEqual(prices.likeliest("WhiteOak Capital Mid Cap Fund Direct Plan Growth", schemes)[0]["c"], "2")
+        self.assertEqual(prices.likeliest("TRUSTMF SMALL CAP FUND - Direct Plan - Growth", schemes)[0]["c"], "3")
+
+    def test_category_leaves_out_young_stale_and_payout_funds(self):
+        today, old = prices.TODAY.isoformat(), "2020-01-01"
+        got = prices.category_returns([dict(c="A-GR", n="A Growth Direct Plan", r={"1": 5, "3": 0, "date": today}), dict(c="A-DP", n="A IDCW Payout Direct Plan", r={"1": 5, "date": today}),
+                                       dict(c="B-GR", n="B Growth Direct Plan", r={"1": 9, "date": old})])
+        self.assertEqual(got, {"date": today, "funds": [{"code": "A-GR", "name": "A", "1": 5, "3": None, "5": None}]})
+
+
 if __name__ == "__main__":
     unittest.main()

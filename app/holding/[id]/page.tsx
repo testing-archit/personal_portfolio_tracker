@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { AboutFund, CategoryCard } from "@/components/fund-details";
 import { Badge } from "@/components/badge";
 import { Header } from "@/components/header";
 import { PriceChart } from "@/components/price-chart";
@@ -10,6 +11,7 @@ import { Unavailable } from "@/components/unavailable";
 import { addDays, addMonths, daysBetween, indiaDate } from "@/lib/dates";
 import { friendlyDate, inr, inrExact, shortDate, signedInr, signedPercent } from "@/lib/format";
 import { loadPortfolio } from "@/lib/load";
+import { loadDetails } from "@/lib/details";
 import { loadPrices, NIFTY } from "@/lib/market";
 import { periodReturn } from "@/lib/portfolio";
 import { createClient } from "@/lib/supabase/server";
@@ -27,7 +29,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
   const holding = portfolio.holdings.find((item) => item.id === decodeURIComponent(id));
   if (!holding) notFound();
 
-  const history = await loadPrices(supabase, [holding.instrument, NIFTY], null);
+  const [history, details] = await Promise.all([loadPrices(supabase, [holding.instrument, NIFTY], null), loadDetails(supabase, holding.instrument)]);
   const points = history.get(holding.instrument) ?? [];
   const nifty = history.get(NIFTY) ?? [];
   const isFund = holding.instrumentType === "mutual_fund";
@@ -80,6 +82,10 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
             </tbody></table>
             {yearRange ? <div className="year-range"><p>Past year</p><div><i style={{ left: `${yearRange.at}%` }} /></div><p><span>Low {inrExact.format(yearRange.low)}</span><span>High {inrExact.format(yearRange.high)}</span></p></div> : null}
           </section>
+        </div>
+        <div className="pair about">
+          {isFund ? <AboutFund facts={details.facts} value={holding.currentValue} /> : null}
+          <CategoryCard category={holding.category} facts={details.facts} peers={details.peers} />
         </div>
         <Purchases holding={holding} />
         <section className="card detail"><dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><RemoveHolding holding={holding} /></section>

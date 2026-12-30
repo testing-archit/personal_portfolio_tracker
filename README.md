@@ -17,6 +17,7 @@ A private, self-hosted tracker for mutual funds and ETFs, live at [portfolio.arc
 - Each holding's trend, latest move, price range and long-term tax date
 - What made and lost money, and a day-by-day calendar
 - Add a fund by searching its name; no scheme codes needed
+- Fund facts (fee, managers, size, risk) and how each fund ranks in its category, from Kuvera
 - Official AMFI NAVs and NSE prices for ETFs, saved on the server so pages load without waiting for them
 - A what-if tool for changing your mix
 - Search, filters, sorting, CSV export and printable reports

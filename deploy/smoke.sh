@@ -51,6 +51,8 @@ const holding = await fetch("http://127.0.0.1:3000/holding/mf-120586", { headers
 expect((await holding.text()).includes("Remove this holding"), "the fund has its own page", holding.status);
 r = await call("/rest/v1/prices", a.token); expect(r.status === 200, "a user reads prices", r);
 r = await call("/rest/v1/prices", a.token, { instrument: "mf:120586", date: "2026-08-04", price: 1 }); expect(r.status === 403, "but can't change them", r);
+r = await call("/rest/v1/fund_details", a.token); expect(r.status === 200, "a user reads fund details", r);
+r = await call("/rest/v1/fund_details", a.token, { key: "mf:120586", data: {} }); expect(r.status === 403, "but can't change those either", r);
 r = await call("/rest/v1/goals", a.token, { user_id: a.id, name: "Goal", target_amount: 5, target_date: "2030-01-01" }); expect(r.status === 201, "a user adds a goal", r);
 r = await call("/rest/v1/goals", b.token); expect(r.body.length === 0, "another user can't see it", r);
 const lot = { scheme_code: 120586, name: "Test fund", short_name: "Smoke fund", category: "Large Cap", invested_amount: 500, purchase_date: "2026-08-04", units: 5, purchase_nav: 100 };

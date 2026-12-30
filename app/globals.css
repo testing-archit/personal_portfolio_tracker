@@ -282,6 +282,39 @@ td small { display: block; color: var(--ink-2); font-size: 12px; }
 .returns th:first-child, .returns td:first-child { padding-left: 0; }
 .detail .link-button { margin: 14px 0 0 -8px; }
 
+/* Fund and category details */
+.about > :only-child { grid-column: 1 / -1; }
+.objective { max-width: 68ch; color: var(--ink-2); }
+.about .detail dl { margin-top: 16px; }
+.risk { margin-top: 16px; }
+.risk > div { display: flex; gap: 4px; max-width: 360px; }
+.risk i { flex: 1; height: 8px; border-radius: 3px; background: var(--sunk); }
+.risk i.on { background: color-mix(in srgb, #f0b429, #f0663c calc(var(--i) * 20%)); animation: risk-on 0.3s calc(var(--i) * 70ms) ease-out backwards; }
+@keyframes risk-on { from { background: var(--sunk); } }
+.risk p { margin-top: 6px; color: var(--ink-2); font-size: 13px; }
+.risk strong { color: var(--ink); font-weight: 600; }
+.managers { margin-top: 16px; }
+.managers p { margin-bottom: 6px; color: var(--ink-2); font-size: 12px; }
+.managers ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.managers li { padding: 3px 10px; border-radius: 6px; background: var(--sunk); font-size: 13px; }
+.peers { margin-top: 16px; }
+.peer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.peer-head p { color: var(--ink-2); }
+.peer-head p strong { color: var(--ink); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.peer-head small { display: block; font-size: 12px; }
+.peers svg { display: block; width: 100%; height: auto; max-height: 240px; }
+.peers svg line { stroke: var(--ink-2); stroke-dasharray: 3 3; }
+.peers .dot { fill: color-mix(in srgb, var(--ink-2) 50%, var(--card)); transform-box: fill-box; transform-origin: center; animation: dot-in 0.35s calc(var(--i) * 14ms) ease-out backwards; }
+.peers .picked .dot { fill: var(--ink); }
+.peers .own .dot { fill: var(--accent); stroke: color-mix(in srgb, var(--accent) 35%, transparent); stroke-width: 4; }
+@keyframes dot-in { from { opacity: 0; transform: translateY(-14px); } }
+.peer-scale, .peer-shown { display: flex; justify-content: space-between; gap: 12px; }
+.peer-scale { margin-bottom: 10px; color: var(--ink-2); font-size: 12px; }
+.peer-shown { padding: 7px 0; border-top: 1px solid var(--rule); }
+.peer-shown strong { font-weight: 600; }
+.peer-shown i { display: inline-block; height: 12px; margin-right: 8px; border-left: 1px dashed var(--ink-2); vertical-align: -1px; }
+.peers .hint { margin-top: 6px; }
+
 /* Analysis */
 .bars { display: grid; gap: 8px; }
 .bars li { display: grid; grid-template-columns: 240px 1fr 80px; align-items: center; gap: 16px; }
