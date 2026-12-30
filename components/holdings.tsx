@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChevronDown, ChevronRight, ChevronUp, Search } from "lucide-react";
+import { Badge } from "@/components/badge";
 import { Sparkline } from "@/components/sparkline";
 import { daysBetween } from "@/lib/dates";
 import { inr, inrExact, shortDate, signedInr, signedPercent } from "@/lib/format";
@@ -52,12 +53,12 @@ export function Holdings({ holdings }: { holdings: Holding[] }) {
       <table>
         <thead><tr>{heading("name")}<th className="c-trend">Trend</th>{heading("average")}{heading("price")}{heading("move")}{heading("invested")}{heading("value")}{heading("return")}<th><span className="sr-only">Open</span></th></tr></thead>
         <tbody>
-          {visible.map((holding) => {
+          {visible.map((holding, i) => {
             const tone = holding.gain >= 0 ? "up" : "down";
             const move = holding.lastMove;
             return (
-              <tr key={holding.id} className="row" onClick={() => router.push(`/holding/${holding.id}`)}>
-                <td><Link href={`/holding/${holding.id}`} onClick={(event) => event.stopPropagation()}>{holding.short_name}</Link><small>{holding.category}</small></td>
+              <tr key={holding.id} className="row" style={{ "--i": i } as React.CSSProperties} onClick={() => router.push(`/holding/${holding.id}`)}>
+                <td><div className="named"><Badge name={holding.short_name} category={holding.category} /><span><Link href={`/holding/${holding.id}`} onClick={(event) => event.stopPropagation()}>{holding.short_name}</Link><small>{holding.category}</small></span></div></td>
                 <td className="c-trend"><Sparkline trend={holding.trend} base={holding.averagePrice} /></td>
                 <td className="c-price">{holding.averagePrice ? inrExact.format(holding.averagePrice) : "Unknown"}</td>
                 <td className="c-price">{holding.price ? inrExact.format(holding.price) : "Unknown"}<small>{holding.priceDate ? shortDate(holding.priceDate) : ""}</small></td>

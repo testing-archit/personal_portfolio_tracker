@@ -1,0 +1,58 @@
+"use client";
+
+import { useState } from "react";
+import { TrendingDown, TrendingUp } from "lucide-react";
+import { LineChart, Ranges } from "@/components/line-chart";
+import { Rolling } from "@/components/rolling";
+import { friendlyDate, inr, signedInr, signedPercent } from "@/lib/format";
+import type { PortfolioPoint } from "@/lib/types";
+
+const RANGES = { "1W": 5, "1M": 22, "3M": 64, "1Y": 250, All: Infinity };
+type Range = keyof typeof RANGES;
+type Props = { series: PortfolioPoint[]; nifty: number[] | null; current: number; invested: number; children: React.ReactNode };
+
+/** The total and its chart are one thing: dragging along the line rolls the total back to that day. */
+export function Hero({ series, nifty, current, invested, children }: Props) {
+  const [range, setRange] = useState<Range>("All");
+  const [showNifty, setShowNifty] = useState(false);
+  const [active, setActive] = useState<number | null>(null);
+  const start = Math.max(0, series.length - 1 - RANGES[range]);
+  const points = series.slice(start);
+  const index = showNifty && nifty ? nifty.slice(start) : null;
+  const options = (Object.keys(RANGES) as Range[]).filter((item) => item !== "1Y" || series.length > 250);
+  const day = active === null ? null : points[active];
+  const value = day?.value ?? current;
+  const paid = day?.invested ?? invested;
+  const gain = value - paid;
+  const Arrow = gain >= 0 ? TrendingUp : TrendingDown;
+  return (
+    <section className="hero">
+      <div className="hero-top">
+        <div>
+          <h1>{day ? friendlyDate(day.date) : "Your portfolio"}</h1>
+          <p className="hero-value"><Rolling text={inr.format(value)} /></p>
+          <p className="hero-gain"><span className={gain >= 0 ? "pill up" : "pill down"}><Arrow size={15} aria-hidden="true" /><span className="money">{signedInr(gain)}</span> {signedPercent((gain / paid) * 100)}</span><span className="money">on {inr.format(paid)} invested</span></p>
+        </div>
+        {children}
+      </div>
+      <LineChart
+        key={range}
+        label="Portfolio value by date"
+        dates={points.map((point) => point.date)}
+        values={points.map((point) => point.value)}
+        base={{ label: "Invested", values: points.map((point) => point.invested) }}
+        second={index}
+        onActive={setActive}
+        describe={(i) => `${friendlyDate(points[i].date)}, ${inr.format(points[i].value)}`}
+        tip={(i) => <>
+          <strong className="money">{inr.format(points[i].value)}</strong>
+          {index ? <span>Nifty 50 <span className="money">{inr.format(index[i])}</span></span> : null}
+        </>}
+      />
+      <div className="hero-foot">
+        <Ranges options={options} value={range} onChange={(next) => { setRange(next); setActive(null); }} />
+        {nifty ? <label className="check"><input type="checkbox" checked={showNifty} onChange={(event) => setShowNifty(event.target.checked)} />Compare with Nifty 50</label> : null}
+      </div>
+    </section>
+  );
+}

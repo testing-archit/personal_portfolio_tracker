@@ -43,9 +43,17 @@ export function PortfolioControls({ holdings, telegram }: Props) {
     document.body.classList.toggle("privacy-on", next);
   }
 
-  function toggleTheme() {
+  function toggleTheme(event: React.MouseEvent) {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
+    const apply = () => { document.documentElement.dataset.theme = next; };
+    // The new theme spreads out from the button.
+    const root = document.documentElement.style;
+    root.setProperty("--from-x", `${event.clientX}px`);
+    root.setProperty("--from-y", `${event.clientY}px`);
+    if (document.startViewTransition) {
+      document.documentElement.classList.add("theming");
+      document.startViewTransition(apply).finished.finally(() => document.documentElement.classList.remove("theming"));
+    } else apply();
     localStorage.setItem("folio-theme", next);
   }
 

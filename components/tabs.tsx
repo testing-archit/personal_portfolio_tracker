@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { BarChart3, Target, Wallet } from "lucide-react";
 
 const TABS = [["holdings", "Holdings", Wallet], ["analysis", "Analysis", BarChart3], ["planner", "Planner", Target]] as const;
@@ -18,8 +19,9 @@ function open(event: React.MouseEvent, id: Tab) {
   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
   event.preventDefault();
   if (location.hash !== `#${id}`) history.pushState(null, "", `#${id}`);
-  dispatchEvent(new Event("hashchange"));
-  scrollTo(0, 0);
+  const show = () => { flushSync(() => { dispatchEvent(new Event("hashchange")); }); scrollTo(0, 0); };
+  if (document.startViewTransition) document.startViewTransition(show);
+  else show();
 }
 
 function useTab(): Tab {
@@ -34,7 +36,7 @@ export function Brand({ away = false }: { away?: boolean }) {
 /** Across the top on wide screens, along the bottom on phones. */
 export function TabNav({ away = false }: { away?: boolean }) {
   const active = useTab();
-  return <nav aria-label="Main">{TABS.map(([id, label, Icon]) => <a key={id} href={away ? `/#${id}` : `#${id}`} onClick={(event) => { if (!away) open(event, id); }} aria-current={(away ? "holdings" : active) === id ? "page" : undefined}><Icon size={20} aria-hidden="true" />{label}</a>)}</nav>;
+  return <nav aria-label="Main">{TABS.map(([id, label, Icon]) => <a key={id} href={away ? `/#${id}` : `#${id}`} onClick={(event) => { if (!away) open(event, id); }} aria-current={(away ? "holdings" : active) === id ? "page" : undefined}><Icon size={20} aria-hidden="true" />{label}{(away ? "holdings" : active) === id ? <i className="tab-line" /> : null}</a>)}</nav>;
 }
 
 export function TabPanel({ id, children }: { id: Tab; children: React.ReactNode }) {

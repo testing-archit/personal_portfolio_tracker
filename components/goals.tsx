@@ -17,6 +17,30 @@ function monthlyNeeded(target: number, current: number, rate: number, months: nu
   return Math.max(0, (target - current * grown) / (((grown - 1) / r) * (1 + r)));
 }
 
+function Ring({ share, label }: { share: number; label: string }) {
+  return (
+    <div className="ring" role="progressbar" aria-label={label} aria-valuenow={Math.round(share)} aria-valuemin={0} aria-valuemax={100}>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" /><circle cx="32" cy="32" r="27" pathLength={100} className="done" style={{ strokeDasharray: `${share} 100` }} /></svg>
+      <b>{share.toFixed(share < 10 ? 1 : 0)}%</b>
+    </div>
+  );
+}
+
+/** From today's value to the target, and how much of it is money added rather than growth. */
+function Path({ current, target, monthly, rate, months }: { current: number; target: number; monthly: number; rate: number; months: number }) {
+  const r = Math.pow(1 + rate / 100, 1 / 12) - 1;
+  const top = Math.max(target, current * Math.pow(1 + r, months));
+  const steps = Array.from({ length: 31 }, (_, i) => (i / 30) * months);
+  const total = (month: number) => current * Math.pow(1 + r, month) + monthly * ((Math.pow(1 + r, month) - 1) / r) * (1 + r);
+  const line = (value: (month: number) => number) => steps.map((month, i) => `${i ? "L" : "M"}${(month / months) * 300} ${(74 - (value(month) / top) * 66).toFixed(1)}`).join("");
+  return (
+    <figure className="goal-path">
+      <svg viewBox="0 0 300 74" preserveAspectRatio="none" aria-hidden="true"><path d={`${line(total)}L300 74L0 74Z`} className="grown" /><path d={`${line((month) => current + monthly * month)}L300 74L0 74Z`} className="added" /><path d={line(total)} className="edge" vectorEffect="non-scaling-stroke" /></svg>
+      <figcaption><span><i className="added" />Put in</span><span><i className="grown" />Growth</span></figcaption>
+    </figure>
+  );
+}
+
 function timeLeft(months: number) {
   const parts = [[Math.floor(months / 12), "year"], [months % 12, "month"]] as const;
   return parts.filter(([n]) => n).map(([n, unit]) => `${n} ${unit}${n > 1 ? "s" : ""}`).join(" ");
@@ -41,10 +65,8 @@ export function Goals({ goals, current, today }: { goals: Goal[]; current: numbe
             const needed = months > 0 ? monthlyNeeded(goal.target_amount, current, rate, months) : null;
             return (
               <li key={goal.id}>
-                <div className="goal-head"><strong>{goal.name}</strong><button className="icon-button" aria-label={`Remove goal ${goal.name}`} title="Remove" disabled={pending} onClick={() => run(() => removeGoal(goal.id))}><Trash2 size={15} /></button></div>
-                <p><span className="money">{compactInr(goal.target_amount)}</span> by {friendlyDate(goal.target_date)}</p>
-                <div className="progress" role="progressbar" aria-label={`Progress to ${goal.name}`} aria-valuenow={Math.round(share)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${share}%` }} /></div>
-                <p>{share.toFixed(share < 10 ? 1 : 0)}% there{months > 0 ? `, ${timeLeft(months)} left` : ""}</p>
+                <div className="goal-head"><Ring share={share} label={`Progress to ${goal.name}`} /><div><strong>{goal.name}</strong><p><span className="money">{compactInr(goal.target_amount)}</span> by {friendlyDate(goal.target_date)}</p>{months > 0 ? <p>{timeLeft(months)} left</p> : null}</div><button className="icon-button" aria-label={`Remove goal ${goal.name}`} title="Remove" disabled={pending} onClick={() => run(() => removeGoal(goal.id))}><Trash2 size={15} /></button></div>
+                {months > 0 && share < 100 ? <Path current={current} target={goal.target_amount} monthly={needed ?? 0} rate={rate} months={months} /> : null}
                 <p className="goal-need">{share >= 100 ? <strong className="up">You&apos;ve reached it</strong> : needed === null ? <strong>The date has passed</strong> : needed === 0 ? <strong>On track without adding more</strong> : <><strong className="money">{inr.format(Math.ceil(needed / 100) * 100)}</strong> a month gets you there</>}</p>
               </li>
             );

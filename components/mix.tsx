@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { inr } from "@/lib/format";
-import { shade } from "@/lib/palette";
+import { categoryColor } from "@/lib/palette";
 import type { Holding } from "@/lib/types";
 
 export function Mix({ holdings, current }: { holdings: Holding[]; current: number }) {
@@ -12,7 +12,7 @@ export function Mix({ holdings, current }: { holdings: Holding[]; current: numbe
       const part = byCategory.get(holding.category);
       byCategory.set(holding.category, { value: (part?.value ?? 0) + holding.currentValue, color: "" });
     });
-    return [...byCategory].map(([category, part]) => ({ category, ...part, share: (part.value / current) * 100 })).sort((a, b) => b.value - a.value).map((part, i) => ({ ...part, color: shade(i) }));
+    return [...byCategory].map(([category, part]) => ({ category, ...part, share: (part.value / current) * 100 })).sort((a, b) => b.value - a.value).map((part) => ({ ...part, color: categoryColor(part.category) }));
   }, [holdings, current]);
   const actual = useMemo(() => Object.fromEntries(parts.map((part) => [part.category, Math.round(part.share)])), [parts]);
   const [targets, setTargets] = useState<Record<string, number>>(actual);

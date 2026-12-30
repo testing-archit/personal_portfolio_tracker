@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { Badge } from "@/components/badge";
 import { Header } from "@/components/header";
 import { PriceChart } from "@/components/price-chart";
 import { Purchases, RemoveHolding } from "@/components/purchases";
+import { Rolling } from "@/components/rolling";
 import { Unavailable } from "@/components/unavailable";
 import { addDays, addMonths, daysBetween, indiaDate } from "@/lib/dates";
 import { friendlyDate, inr, inrExact, shortDate, signedInr, signedPercent } from "@/lib/format";
@@ -39,6 +41,9 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
   // Equity held for over a year is long-term. Each purchase has its own date.
   const taxed = EQUITY.has(holding.category) ? holding.purchases.filter((purchase) => purchase.date && purchase.units).map((purchase) => ({ units: purchase.units!, on: addDays(addMonths(purchase.date!, 12), 1) })) : [];
   const upcoming = taxed.filter((lot) => lot.on > today);
+  const year = points.filter((point) => point.date >= addMonths(today, -12)).map((point) => point.price);
+  const [low, high] = [Math.min(...year), Math.max(...year)];
+  const yearRange = year.length > 20 && high > low ? { low, high, at: ((year.at(-1)! - low) / (high - low)) * 100 } : null;
   const facts: [string, React.ReactNode][] = [
     ["Units", <span key="u" className="money">{holding.units ? `${holding.isEstimated ? "about " : ""}${holding.units.toLocaleString("en-IN", { maximumFractionDigits: 3 })}` : "Unknown"}</span>],
     [`Average ${unit} paid`, holding.averagePrice ? inrExact.format(holding.averagePrice) : "Unknown"],
@@ -54,11 +59,10 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
       <div className="wrap">
         <div className="page-head">
           <Link className="back" href="/"><ArrowLeft size={16} />Holdings</Link>
-          <h1>{holding.short_name}</h1>
-          <p>{holding.name}, {holding.category}</p>
+          <div className="title"><Badge name={holding.short_name} category={holding.category} large /><div><h1>{holding.short_name}</h1><p>{holding.name}, {holding.category}</p></div></div>
         </div>
         <dl className="card summary">
-          <div><dt>Current value</dt><dd className="money">{inr.format(holding.currentValue)}</dd></div>
+          <div><dt>Current value</dt><dd><Rolling text={inr.format(holding.currentValue)} /></dd></div>
           <div><dt>Invested</dt><dd className="money">{inr.format(holding.invested_amount)}</dd></div>
           <div><dt>Returns</dt><dd className={tone}><span className="money">{signedInr(holding.gain)}</span> <small>{signedPercent(holding.gainPercent)}</small></dd></div>
           {move ? <div><dt>Day change, {shortDate(move.date)}</dt><dd className={move.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(move.amount)}</span> <small>{signedPercent(move.percent)}</small></dd></div> : null}
@@ -74,6 +78,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
                 return <tr key={label}><td>{label}</td>{[own, index].map((value, i) => <td key={i} className={value === null ? "" : value >= 0 ? "up" : "down"}>{value === null ? "Too new" : signedPercent(value, 1)}</td>)}</tr>;
               })}
             </tbody></table>
+            {yearRange ? <div className="year-range"><p>Past year</p><div><i style={{ left: `${yearRange.at}%` }} /></div><p><span>Low {inrExact.format(yearRange.low)}</span><span>High {inrExact.format(yearRange.high)}</span></p></div> : null}
           </section>
         </div>
         <Purchases holding={holding} />

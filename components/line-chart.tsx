@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { friendlyDate, shortDate } from "@/lib/format";
 
 const W = 1000;
@@ -16,10 +16,13 @@ type Props = {
   markers?: number[];
   describe: (i: number) => string;
   tip: (i: number) => React.ReactNode;
+  onActive?: (i: number | null) => void;
 };
 
-export function LineChart({ label, dates, values, base, second, markers = [], describe, tip }: Props) {
-  const [active, setActive] = useState<number | null>(null);
+export function LineChart({ label, dates, values, base, second, markers = [], describe, tip, onActive }: Props) {
+  const [active, setOwn] = useState<number | null>(null);
+  const gradient = useId();
+  const setActive = (i: number | null) => { if (i !== active) { setOwn(i); onActive?.(i); } };
   const last = values.length - 1;
   const all = [...values, ...(base?.values ?? []), ...(second ?? [])];
   const low = Math.min(...all);
@@ -48,19 +51,20 @@ export function LineChart({ label, dates, values, base, second, markers = [], de
 
   return (
     <>
-      <div className="plot" role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={at} aria-valuetext={describe(at)} onPointerMove={onPointer} onPointerDown={onPointer} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)} onKeyDown={onKey}>
+      <div className={values.at(-1)! >= (base ? base.values.at(-1)! : values[0]) ? "plot rising" : "plot falling"} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={at} aria-valuetext={describe(at)} onPointerMove={onPointer} onPointerDown={onPointer} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)} onKeyDown={onKey}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-          <path d={`${line}L${W} ${H}L0 ${H}Z`} className="area" />
+          <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity="0.32" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+          <path d={`${line}L${W} ${H}L0 ${H}Z`} fill={`url(#${gradient})`} />
           {base ? <path d={steps(base.values)} className="invested" vectorEffect="non-scaling-stroke" /> : null}
           {second ? <path d={path(second)} className="nifty" vectorEffect="non-scaling-stroke" /> : null}
           <path d={line} className="line" vectorEffect="non-scaling-stroke" />
         </svg>
         {base ? <span className="invested-label" style={{ top: `${y(base.values[0])}%` }}>{base.label}</span> : null}
         {markers.map((i) => <i key={i} className="marker" style={{ left: `${x(i)}%`, top: `${y(values[i])}%` }} />)}
-        {active !== null ? <>
+        {active === null ? <i className="pulse" style={{ left: `${x(last)}%`, top: `${y(values[last])}%` }} /> : <>
           <i className="guide" style={{ left: `${x(at)}%` }}><b style={{ top: `${y(values[at])}%` }} /></i>
           <div className="tip" style={at > last / 2 ? { right: `calc(${100 - x(at)}% + 12px)` } : { left: `calc(${x(at)}% + 12px)` }}><span>{friendlyDate(dates[at])}</span>{tip(at)}</div>
-        </> : null}
+        </>}
       </div>
       <div className="axis" aria-hidden="true"><span>{axis(dates[0])}</span>{last > 3 ? <span>{axis(dates[Math.round(last / 2)])}</span> : null}<span>{axis(dates[last])}</span></div>
     </>

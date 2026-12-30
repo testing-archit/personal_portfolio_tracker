@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Onest } from "next/font/google";
 import { ToastProvider } from "@/components/toast";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
+const font = Onest({ variable: "--font-text", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
   title: "Folio — Mutual Fund Tracker",
@@ -17,7 +17,7 @@ const applyTheme = 'try{if(localStorage.getItem("folio-theme")==="light")documen
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html data-theme="dark" lang="en-IN" className={inter.variable} suppressHydrationWarning>
+    <html data-theme="dark" lang="en-IN" className={font.variable} suppressHydrationWarning>
       <body><script dangerouslySetInnerHTML={{ __html: applyTheme }} /><ToastProvider>{children}</ToastProvider></body>
     </html>
   );

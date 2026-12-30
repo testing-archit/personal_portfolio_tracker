@@ -1,6 +1,10 @@
-// Shades of the one accent colour, for telling categories apart in the allocation bar.
-const SHADES = ["var(--shade-1)", "var(--shade-2)", "var(--shade-3)", "var(--shade-4)", "var(--shade-5)", "var(--shade-6)"];
+// One colour per category, the same everywhere it appears. None is green or red: those
+// only ever mean gain and loss.
+const COLORS: Record<string, string> = {
+  "Large Cap": "#ec6fb0", "Mid Cap": "#9a82f7", "Small Cap": "#4c8dff", "Flexi Cap": "#25b5d3", Index: "#7c9cf0",
+  "Gold ETF": "#f0b429", Debt: "#8a97ab", Hybrid: "#f08a4b", Other: "#b9a48c",
+};
 
-export function shade(index: number) {
-  return SHADES[index % SHADES.length];
+export function categoryColor(category: string) {
+  return COLORS[category] ?? COLORS.Other;
 }

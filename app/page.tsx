@@ -4,13 +4,14 @@ import { Calendar } from "@/components/calendar";
 import { Contribution } from "@/components/contribution";
 import { Goals } from "@/components/goals";
 import { Header } from "@/components/header";
+import { Heatmap } from "@/components/heatmap";
+import { Hero } from "@/components/hero";
 import { Holdings } from "@/components/holdings";
 import { Mix } from "@/components/mix";
 import { TabPanel } from "@/components/tabs";
 import { Unavailable } from "@/components/unavailable";
-import { ValueChart } from "@/components/value-chart";
 import { daysBetween, indiaDate } from "@/lib/dates";
-import { friendlyDate, inr, shortDate, signedInr, signedPercent } from "@/lib/format";
+import { friendlyDate, shortDate, signedInr, signedPercent } from "@/lib/format";
 import { loadPortfolio } from "@/lib/load";
 import { NIFTY } from "@/lib/market";
 import { getDailyMovement, getNiftyComparison, getSeries, xirr } from "@/lib/portfolio";
@@ -64,15 +65,15 @@ export default async function Dashboard() {
     <main className="shell">
       <Header portfolio={{ holdings, telegram }} />
       <div className="wrap">
-        <dl className="card summary">
-          <div><dt>Current value</dt><dd className="money">{inr.format(current)}</dd></div>
-          <div><dt>Invested</dt><dd className="money">{inr.format(invested)}</dd></div>
-          <div><dt>Total returns</dt><dd className={gain >= 0 ? "up" : "down"}><span className="money">{signedInr(gain)}</span> <small>{signedPercent(gainPercent)}</small></dd></div>
-          {latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={latest.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(latest.amount)}</span> <small>{signedPercent(latest.change)}</small></dd></div> : null}
-        </dl>
         <TabPanel id="holdings">
-          <div className="grid"><ValueChart series={series} nifty={nifty} /><Allocation holdings={holdings} current={current} /></div>
+          <Hero series={series} nifty={nifty} current={current} invested={invested}>
+            <dl className="hero-stats">
+              {latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={latest.amount >= 0 ? "up" : "down"}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}
+              {niftyPercent !== null ? <div><dt>Against Nifty 50</dt><dd className={gainPercent >= niftyPercent ? "up" : "down"}>{Math.abs(gainPercent - niftyPercent).toFixed(1)}% {gainPercent >= niftyPercent ? "ahead" : "behind"}</dd></div> : null}
+            </dl>
+          </Hero>
           <Holdings holdings={holdings} />
+          <div className="pair"><Heatmap holdings={holdings} /><Allocation holdings={holdings} current={current} /></div>
         </TabPanel>
         <TabPanel id="analysis">
           <dl className="card summary">

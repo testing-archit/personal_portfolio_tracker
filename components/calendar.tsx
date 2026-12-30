@@ -6,6 +6,8 @@ import type { DailyMovement } from "@/lib/types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
+const day0 = (date: string) => Number(date.slice(5, 7)) * 6 + Number(date.slice(8, 10));
+
 /** Markets close at weekends, so each month is a five-column week. */
 export function Calendar({ movements }: { movements: DailyMovement[] }) {
   const [active, setActive] = useState<string | null>(null);
@@ -36,7 +38,7 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
                 {DAYS.map((day) => <span key={day} className="dow"><abbr title={day}>{day[0]}</abbr></span>)}
                 {days.map(({ date, weekday }, i) => {
                   const move = byDate.get(date);
-                  const style = { gridColumnStart: i === 0 ? weekday + 1 : undefined, "--strength": move ? `${14 + (Math.abs(move.change) / largest) * 56}%` : undefined } as React.CSSProperties;
+                  const style = { gridColumnStart: i === 0 ? weekday + 1 : undefined, "--i": day0(date), "--strength": move ? `${14 + (Math.abs(move.change) / largest) * 56}%` : undefined } as React.CSSProperties;
                   const day = Number(date.slice(-2));
                   if (!move) return <span key={date} className="day" style={style}>{day}</span>;
                   return <button key={date} className={`day ${move.change > 0 ? "rise" : move.change < 0 ? "fall" : "flat"}`} style={style} aria-label={`${friendlyDate(date)}: ${signedPercent(move.change)}`} onPointerEnter={() => setActive(date)} onFocus={() => setActive(date)} onClick={() => setActive(date)}>{day}</button>;

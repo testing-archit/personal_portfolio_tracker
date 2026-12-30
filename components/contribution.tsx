@@ -1,4 +1,5 @@
 import { signedInr } from "@/lib/format";
+import { Badge } from "@/components/badge";
 import type { Holding } from "@/lib/types";
 
 /** Gains grow right from zero and losses grow left, on one shared scale. */
@@ -16,7 +17,7 @@ export function Contribution({ holdings }: { holdings: Holding[] }) {
           const width = (Math.abs(holding.gain) / spread) * 100;
           return (
             <li key={holding.id}>
-              <span>{holding.short_name}</span>
+              <span className="named"><Badge name={holding.short_name} category={holding.category} />{holding.short_name}</span>
               <div className="bar-track"><i className={holding.gain >= 0 ? "up" : "down"} style={{ left: `${holding.gain >= 0 ? zero : zero - width}%`, width: `${Math.max(width, 0.4)}%` }} /><em style={{ left: `${zero}%` }} /></div>
               <strong className={`money ${holding.gain >= 0 ? "up" : "down"}`}>{signedInr(holding.gain)}</strong>
             </li>
