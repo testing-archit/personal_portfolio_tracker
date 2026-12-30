@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromNinjas, readCnbc } from "@/lib/commodities";
+import { fromNinjas, fromOilPrice, readCnbc } from "@/lib/commodities";
 
 const quote = (symbol: string, last: string, change_pct: string, previous_day_closing: string) => ({ symbol, last, change_pct, previous_day_closing, last_time: "2026-12-30T14:41:54.000-0500" });
 const reply = { FormattedQuoteResult: { FormattedQuote: [quote("@LCO.1", "87.08", "-2.56%", "89.37"), quote("@LCO.2", "84.40", "-3.19%", "87.18"), quote("@GC.1", "3,535.40", "UNCH", "3,535.40")] } };
@@ -28,4 +28,18 @@ test("API Ninjas is asked once in six hours for each price, and never without a 
     await fromNinjas(["BZ=F"]);
     assert.equal(calls, 1);
   } finally { globalThis.fetch = real; delete process.env.NINJAS_API_KEY; }
+});
+
+test("OilPriceAPI gives both crudes in one request, at most every half hour", async () => {
+  const real = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => { calls++; return Response.json({ data: { prices: [{ code: "BRENT_CRUDE_USD", price: 84.23, observed_at: "2026-12-30T19:41:00.000Z", changes: { "24h": { percent: -3.26 } } }, { code: "WTI_USD", price: 76.63, observed_at: "2026-12-30T19:04:58.000Z" }] } }); }) as typeof fetch;
+  try {
+    process.env.OILPRICE_API_KEY = "test";
+    const found = await fromOilPrice();
+    assert.deepEqual(found.get("BZ=F"), { price: 84.23, change: -3.26, time: Date.parse("2026-12-30T19:41:00Z") });
+    assert.equal(found.get("CL=F")?.price, 76.63);
+    assert.equal((await fromOilPrice()).size, 0);
+    assert.equal(calls, 1);
+  } finally { globalThis.fetch = real; delete process.env.OILPRICE_API_KEY; }
 });

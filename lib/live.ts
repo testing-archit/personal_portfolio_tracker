@@ -1,4 +1,4 @@
-import { BACKED, fromCnbc, fromNinjas } from "@/lib/commodities";
+import { BACKED, fromCnbc, fromNinjas, fromOilPrice } from "@/lib/commodities";
 import { fromNse, getJson, niftyYear, type Quote } from "@/lib/market";
 import { tickerSlug } from "@/lib/tickers";
 import type { PricePoint } from "@/lib/types";
@@ -77,9 +77,9 @@ async function readAll() {
   const quicker = await fromCnbc(closes).catch((error) => { console.error("CNBC:", error instanceof Error ? error.message : "failed"); return null; });
   quicker?.forEach((quote, id) => put(id, quote));
   if (spark.status === "fulfilled" || quicker?.size) heard = Date.now();
-  // Both silent for half an hour, or no price at all since starting: the last close is better than nothing.
+  // Both silent for half an hour, or no price at all since starting: the backups are asked, and the newest answer kept.
   const missing = BACKED.filter((id) => !feed.ticks.has(id) || Date.now() - heard > 1_800_000);
-  if (missing.length) (await fromNinjas(missing)).forEach((quote, id) => put(id, quote));
+  if (missing.length) for (const backup of await Promise.all([fromOilPrice(), fromNinjas(missing)])) backup.forEach((quote, id) => put(id, quote));
   if (gift.status === "fulfilled") {
     const line = feed.ticks.get("GIFT")?.line ?? [];
     put("GIFT", { price: gift.value.price, change: gift.value.change, time: gift.value.at, line: line.at(-1) === gift.value.price ? line : [...line.slice(-59), gift.value.price] });

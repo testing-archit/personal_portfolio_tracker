@@ -55,4 +55,22 @@ export async function fromNinjas(ids: string[]): Promise<Map<string, Quoted>> {
   }));
   return found;
 }
+
+const OIL: Record<string, string> = { BRENT_CRUDE_USD: "BZ=F", WTI_USD: "CL=F" };
+let oilAsked = 0;
+/** Both crudes from OilPriceAPI in one request. The free plan allows 50 a day, so once in 30 minutes. A day old once its trial ends in January 2027. */
+export async function fromOilPrice(): Promise<Map<string, Quoted>> {
+  const key = process.env.OILPRICE_API_KEY;
+  const found = new Map<string, Quoted>();
+  if (!key || Date.now() - oilAsked < 1_800_000) return found;
+  oilAsked = Date.now();
+  try {
+    const response = await fetch(`https://api.oilpriceapi.com/v1/prices/latest?by_code=${Object.keys(OIL).join(",")}`, { headers: { Authorization: `Token ${key}` }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+    if (!response.ok) throw new Error(String(response.status));
+    const { data } = (await response.json()) as { data?: { prices?: { code: string; price: number; observed_at: string; changes?: { "24h"?: { percent?: number } } }[] } };
+    for (const item of data?.prices ?? []) if (OIL[item.code]) found.set(OIL[item.code], { price: item.price, change: item.changes?.["24h"]?.percent ?? 0, time: Date.parse(item.observed_at) });
+  } catch (error) { console.error("OilPriceAPI:", error instanceof Error ? error.message : "failed"); }
+  return found;
+}
+
 export const BACKED = Object.keys(NINJAS);
