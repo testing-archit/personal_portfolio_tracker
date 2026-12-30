@@ -12,7 +12,15 @@
 
 Poonji (पूँजी, savings) is a private, self-hosted tracker for mutual funds, ETFs and everything else you own, live at [poonji.architgupta.tech](https://poonji.architgupta.tech). The tracker needs a login; the calculators and guides there are open to everyone.
 
+![The landing page: a pot that fills as you change the monthly amount and years](docs/landing.png)
+
+![The tracker's holdings page, with made-up funds and amounts](public/shots/holdings.png)
+
 ## Features
+
+**Open to everyone**
+- Calculators for SIPs, step-up SIPs, retirement, monthly withdrawals and capital gains tax, each with its method and worked examples
+- Short guides to XIRR, exit loads, the ₹1.25 lakh tax-free limit and CAMS statements
 
 **Your money**
 - Total, day change and gain over time, compared with the Nifty 50. The chart shows gain by default, so money you add never looks like profit

@@ -8,3 +8,4 @@ database/.temp/
 .bug-hunter/
 tsconfig.tsbuildinfo
 __pycache__/
+.DS_Store
