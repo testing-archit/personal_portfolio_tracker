@@ -1,26 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Latin } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
-// Anek comes from Ek Type in Mumbai. Its width axis sets the big totals and the small labels.
-const anek = Anek_Latin({ variable: "--font-anek", subsets: ["latin", "latin-ext"], axes: ["wdth"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
   title: "Folio — Mutual Fund Tracker",
   description: "A private view of your mutual funds and ETFs.",
 };
 
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e6e2f1" },
-    { media: "(prefers-color-scheme: dark)", color: "#1d1830" },
-  ],
-};
+export const viewport: Viewport = { themeColor: "#1c2027" };
+
+// Dark unless the person has chosen light; runs before the first paint so it never flashes.
+const applyTheme = 'try{if(localStorage.getItem("folio-theme")==="light")document.documentElement.dataset.theme="light"}catch{}';
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-IN" className={anek.variable}>
-      <body>{children}</body>
+    <html data-theme="dark" lang="en-IN" className={inter.variable} suppressHydrationWarning>
+      <body><script dangerouslySetInnerHTML={{ __html: applyTheme }} />{children}</body>
     </html>
   );
 }

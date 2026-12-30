@@ -1,6 +1,6 @@
-// Holdings take their colours from Indian banknotes: 100, 200, 50, 10, 20 and 500 rupees.
-const NOTES = ["var(--note-100)", "var(--note-200)", "var(--note-50)", "var(--note-10)", "var(--note-20)", "var(--note-500)"];
+// Shades of the one accent colour, for telling categories apart in the allocation bar.
+const SHADES = ["var(--shade-1)", "var(--shade-2)", "var(--shade-3)", "var(--shade-4)", "var(--shade-5)", "var(--shade-6)"];
 
-export function noteColor(index: number) {
-  return NOTES[index % NOTES.length];
+export function shade(index: number) {
+  return SHADES[index % SHADES.length];
 }

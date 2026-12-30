@@ -23,16 +23,16 @@ export function Planner({ current }: { current: number }) {
   const wait = goalMonths && [Math.floor(goalMonths / 12), goalMonths % 12].map((n, i) => (n ? `${n} ${i ? "month" : "year"}${n > 1 ? "s" : ""}` : "")).filter(Boolean).join(" and ");
 
   return (
-    <section className="block" id="planner">
-      <div className="block-head"><div><h2>If you keep investing</h2><p>A steady-growth illustration. Real returns go up and down.</p></div></div>
+    <section className="card">
+      <div className="card-head"><div><h2>SIP calculator</h2><p>Assumes steady growth on top of what you hold today. Real returns go up and down.</p></div></div>
       <div className="planner">
         <div className="planner-inputs">
-          <label><span>Every month <output>{inr.format(monthly)}</output></span><input type="range" min="0" max="100000" step="1000" value={monthly} onChange={(event) => setMonthly(Number(event.target.value))} /></label>
-          <label><span>For <output>{years} {years === 1 ? "year" : "years"}</output></span><input type="range" min="1" max="30" value={years} onChange={(event) => setYears(Number(event.target.value))} /></label>
-          <label><span>Growing at <output>{rate}% a year</output></span><input type="range" min="1" max="20" step="0.5" value={rate} onChange={(event) => setRate(Number(event.target.value))} /></label>
+          <label><span>Monthly investment <output>{inr.format(monthly)}</output></span><input type="range" min="0" max="100000" step="1000" value={monthly} onChange={(event) => setMonthly(Number(event.target.value))} /></label>
+          <label><span>Time period <output>{years} {years === 1 ? "year" : "years"}</output></span><input type="range" min="1" max="30" value={years} onChange={(event) => setYears(Number(event.target.value))} /></label>
+          <label><span>Expected return <output>{rate}% a year</output></span><input type="range" min="1" max="20" step="0.5" value={rate} onChange={(event) => setRate(Number(event.target.value))} /></label>
         </div>
         <div className="planner-result">
-          <p>You could have <strong className="money">{compactInr.format(end.total)}</strong></p>
+          <p>Estimated value <strong className="money">{compactInr.format(end.total)}</strong></p>
           <p className="planner-split"><span><i className="paid" />Today&apos;s total plus deposits <b className="money">{compactInr.format(end.paid)}</b></span><span><i className="grown" />Growth <b className="money">{compactInr.format(end.total - end.paid)}</b></span></p>
           <div className="growth" aria-hidden="true">{bars.map((bar) => <div key={bar.year} style={{ height: `${(bar.total / end.total) * 100}%` }}><i style={{ height: `${(bar.paid / bar.total) * 100}%` }} /></div>)}</div>
           <p className="planner-goal">{wait ? <>You&apos;d reach {compactInr.format(goal)} in {wait}.</> : <>At this rate, {compactInr.format(goal)} is more than 60 years away.</>}</p>

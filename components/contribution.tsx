@@ -9,8 +9,8 @@ export function Contribution({ holdings }: { holdings: Holding[] }) {
   const spread = high - low || 1;
   const zero = (-low / spread) * 100;
   return (
-    <section className="block" id="contribution">
-      <div className="block-head"><h2>What made and lost money</h2></div>
+    <section className="card">
+      <div className="card-head"><h2>Gain or loss by holding</h2></div>
       <ul className="bars">
         {ordered.map((holding) => {
           const width = (Math.abs(holding.gain) / spread) * 100;

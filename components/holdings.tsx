@@ -1,13 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { flushSync } from "react-dom";
+import { Fragment, useState } from "react";
 import { ChevronDown, Download, Search } from "lucide-react";
 import { deleteHolding, updateAllotment, updateEtfHolding } from "@/app/actions";
 import { Sparkline } from "@/components/sparkline";
 import { SubmitButton } from "@/components/submit-button";
 import { friendlyDate, inr, inrExact, shortDate, signedInr, signedPercent } from "@/lib/format";
-import { noteColor } from "@/lib/palette";
 import type { Holding } from "@/lib/types";
 
 type Filter = "all" | "mutual_fund" | "etf";
@@ -22,18 +20,11 @@ const sorters: Record<Sort, (a: Holding, b: Holding) => number> = {
   name: (a, b) => a.short_name.localeCompare(b.short_name),
 };
 
-/** Rows slide to their new places where the browser supports it. */
-function animate(change: () => void) {
-  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
-  document.startViewTransition(() => flushSync(change));
-}
-
-export function Holdings({ holdings, total }: { holdings: Holding[]; total: number }) {
+export function Holdings({ holdings }: { holdings: Holding[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("value");
   const [open, setOpen] = useState<string | null>(null);
-  const colors = useMemo(() => new Map(holdings.map((holding, i) => [holding.id, noteColor(i)])), [holdings]);
   const visible = holdings
     .filter((holding) => filter === "all" || holding.instrumentType === filter)
     .filter((holding) => `${holding.name} ${holding.short_name} ${holding.category}`.toLowerCase().includes(query.toLowerCase()))
@@ -52,39 +43,43 @@ export function Holdings({ holdings, total }: { holdings: Holding[]; total: numb
   }
 
   return (
-    <section className="block" id="holdings">
-      <div className="block-head">
-        <h2>Holdings</h2>
+    <section className="card table-card">
+      <div className="card-head">
+        <h2>Holdings ({visible.length})</h2>
         <div className="tools">
-          <label className="search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" aria-label="Search holdings" /></label>
-          <div className="segmented" role="group" aria-label="Show">
-            {([["all", "All"], ["mutual_fund", "Funds"], ["etf", "ETFs"]] as const).map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => animate(() => setFilter(key))}>{label}</button>)}
-          </div>
-          <select value={sort} onChange={(event) => animate(() => setSort(event.target.value as Sort))} aria-label="Sort holdings">
-            <option value="value">Largest first</option><option value="return">Best return</option><option value="move">Best latest move</option><option value="name">Name</option>
-          </select>
-          <button className="quiet-button" onClick={exportCsv}><Download size={16} /> Export CSV</button>
+          <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" aria-label="Search holdings" /></label>
+          <select value={filter} onChange={(event) => setFilter(event.target.value as Filter)} aria-label="Show"><option value="all">All types</option><option value="mutual_fund">Mutual funds</option><option value="etf">ETFs</option></select>
+          <select value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label="Sort holdings"><option value="value">Current value</option><option value="return">Returns</option><option value="move">Last change</option><option value="name">Name</option></select>
+          <button className="link-button" onClick={exportCsv}><Download size={15} />Export</button>
         </div>
       </div>
-      <ul className="rows">
-        {visible.map((holding) => {
-          const expanded = open === holding.id;
-          return (
-            <li key={holding.id} style={{ "--note": colors.get(holding.id), viewTransitionName: `h-${holding.id}` } as React.CSSProperties} className={expanded ? "row open" : "row"}>
-              <button className="row-main" aria-expanded={expanded} aria-controls={`d-${holding.id}`} onClick={() => setOpen(expanded ? null : holding.id)}>
-                <span className="row-name"><strong>{holding.short_name}</strong><small>{holding.category}, {total ? ((holding.currentValue / total) * 100).toFixed(0) : 0}% of portfolio</small></span>
-                <Sparkline trend={holding.trend} base={holding.effectivePurchaseNav} />
-                <span className="row-move"><small>{holding.lastMove ? `Since ${shortDate(holding.lastMove.since)}` : "Latest move"}</small>{holding.lastMove ? <b className={holding.lastMove.amount >= 0 ? "up" : "down"}>{signedPercent(holding.lastMove.percent)}</b> : <b>No data</b>}</span>
-                <span className="row-gain"><small>Return</small><b className={holding.gain >= 0 ? "up" : "down"}>{signedPercent(holding.gainPercent)}</b></span>
-                <span className="row-value"><strong className="money">{inr.format(holding.currentValue)}</strong><small className={`money ${holding.gain >= 0 ? "up" : "down"}`}>{signedInr(holding.gain)}</small></span>
-                <ChevronDown className="chevron" size={20} aria-hidden="true" />
-              </button>
-              <div className="row-detail" id={`d-${holding.id}`} inert={!expanded}><div><Detail holding={holding} /></div></div>
-            </li>
-          );
-        })}
-      </ul>
-      {visible.length === 0 ? <p className="nothing">No holdings match. Clear the search or choose All.</p> : null}
+      <table>
+        <thead><tr><th>Name</th><th className="c-trend">Trend</th><th className="c-price">Avg. price</th><th className="c-price">Latest price</th><th className="c-move">Last change</th><th className="c-invested">Invested</th><th>Current value</th><th className="c-return">Returns</th><th><span className="sr-only">Details</span></th></tr></thead>
+        <tbody>
+          {visible.map((holding) => {
+            const expanded = open === holding.id;
+            const tone = holding.gain >= 0 ? "up" : "down";
+            const toggle = () => setOpen(expanded ? null : holding.id);
+            return (
+              <Fragment key={holding.id}>
+                <tr className={expanded ? "row open" : "row"} onClick={toggle}>
+                  <td><strong>{holding.short_name}</strong><small>{holding.category}</small></td>
+                  <td className="c-trend"><Sparkline trend={holding.trend} base={holding.effectivePurchaseNav} /></td>
+                  <td className="c-price">{holding.effectivePurchaseNav ? inrExact.format(holding.effectivePurchaseNav) : "Unknown"}</td>
+                  <td className="c-price">{holding.currentNav ? inrExact.format(holding.currentNav) : "Unknown"}<small>{holding.currentNavIsoDate ? shortDate(holding.currentNavIsoDate) : ""}</small></td>
+                  <td className="c-move">{holding.lastMove ? <><span className={holding.lastMove.amount >= 0 ? "up" : "down"}>{signedPercent(holding.lastMove.percent)}</span><small>since {shortDate(holding.lastMove.since)}</small></> : "None yet"}</td>
+                  <td className="c-invested money">{inr.format(holding.invested_amount)}</td>
+                  <td><strong className="money">{inr.format(holding.currentValue)}</strong><small className={`m-return ${tone}`}>{signedPercent(holding.gainPercent)}</small></td>
+                  <td className={`c-return ${tone}`}><span className="money">{signedInr(holding.gain)}</span><small className={tone}>{signedPercent(holding.gainPercent)}</small></td>
+                  <td><button className="expand" aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "Show"} details for ${holding.short_name}`} onClick={(event) => { event.stopPropagation(); toggle(); }}><ChevronDown size={18} /></button></td>
+                </tr>
+                {expanded ? <tr className="detail-row"><td colSpan={9}><Detail holding={holding} /></td></tr> : null}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+      {visible.length === 0 ? <p className="nothing">No holdings match. Clear the search or choose All types.</p> : null}
     </section>
   );
 }
@@ -141,7 +136,7 @@ function Detail({ holding }: { holding: Holding }) {
             <SubmitButton className="button danger" pendingLabel="Removing">Remove</SubmitButton>
             <button type="button" className="quiet-button" onClick={() => setConfirming(false)}>Keep it</button>
           </form>
-        ) : <button type="button" className="quiet-button remove" onClick={() => setConfirming(true)}>Remove holding</button>}
+        ) : <button type="button" className="link-button down" onClick={() => setConfirming(true)}>Remove holding</button>}
       </div>
     </div>
   );

@@ -18,9 +18,9 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
   if (!shown) return null;
 
   return (
-    <section className="block" id="calendar">
-      <div className="block-head">
-        <div><h2>Day by day</h2><p>{up} days up and {down} down since you started.</p></div>
+    <section className="card">
+      <div className="card-head">
+        <div><h2>Daily changes</h2><p>{up} days up and {down} down since you started.</p></div>
         <p className="readout" aria-live="polite"><span>{friendlyDate(shown.date)}</span><strong className={shown.change >= 0 ? "up" : "down"}>{signedPercent(shown.change)}</strong><span className="money">{signedInr(shown.amount)}</span></p>
       </div>
       <div className="months" onPointerLeave={() => setActive(null)}>
@@ -36,10 +36,10 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
                 {DAYS.map((day) => <span key={day} className="dow"><abbr title={day}>{day[0]}</abbr></span>)}
                 {days.map(({ date, weekday }, i) => {
                   const move = byDate.get(date);
-                  const style = { gridColumnStart: i === 0 ? weekday + 1 : undefined, "--strength": move ? `${18 + (Math.abs(move.change) / largest) * 82}%` : undefined } as React.CSSProperties;
+                  const style = { gridColumnStart: i === 0 ? weekday + 1 : undefined, "--strength": move ? `${14 + (Math.abs(move.change) / largest) * 56}%` : undefined } as React.CSSProperties;
                   const day = Number(date.slice(-2));
                   if (!move) return <span key={date} className="day" style={style}>{day}</span>;
-                  return <button key={date} className={`day ${move.change > 0 ? "rise" : move.change < 0 ? "fall" : "flat"}${Math.abs(move.change) / largest > 0.55 ? " strong" : ""}`} style={style} aria-label={`${friendlyDate(date)}: ${signedPercent(move.change)}`} onPointerEnter={() => setActive(date)} onFocus={() => setActive(date)} onClick={() => setActive(date)}>{day}</button>;
+                  return <button key={date} className={`day ${move.change > 0 ? "rise" : move.change < 0 ? "fall" : "flat"}`} style={style} aria-label={`${friendlyDate(date)}: ${signedPercent(move.change)}`} onPointerEnter={() => setActive(date)} onFocus={() => setActive(date)} onClick={() => setActive(date)}>{day}</button>;
                 })}
               </div>
             </div>
