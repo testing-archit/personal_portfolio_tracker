@@ -20,7 +20,7 @@ dc up -d --wait
 app=http://127.0.0.1:3020
 [ "$(curl -fsS $app/healthz)" = "$2" ]
 [ "$(curl -s -o /dev/null -w '%{http_code}' $app/)" = 307 ]
-curl -fsS $app/login | grep -q 'Welcome back'
+curl -fsS $app/login | grep 'Welcome back' > /dev/null
 . ./.env
 dc exec -T -e SERVICE="$SERVICE_ROLE_KEY" folio node --input-type=module - <<'JS'
 const base = process.env.SUPABASE_URL, anon = process.env.SUPABASE_ANON_KEY;

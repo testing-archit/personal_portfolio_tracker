@@ -12,7 +12,8 @@ name="folio-$(date -u +%Y%m%dT%H%M%SZ).dump"
 trap 'rm -f "backups/$name.part"' EXIT
 trap 'echo "$(date -u +%FT%TZ) BACKUP FAILED (line $LINENO)"' ERR
 docker compose exec -T db pg_dump -U postgres -Fc postgres > "backups/$name.part"
-docker compose exec -T db pg_restore --list < "backups/$name.part" | grep -q 'TABLE DATA public funds'
+# Not `grep -q`: it stops reading early, which fails the whole pipe at random.
+docker compose exec -T db pg_restore --list < "backups/$name.part" | grep 'TABLE DATA public funds' > /dev/null
 mv "backups/$name.part" "backups/$name"
 export CLOUDSDK_CONFIG=/srv/folio/gcloud
 token=$(gcloud auth print-access-token --quiet)
