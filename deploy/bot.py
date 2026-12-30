@@ -9,9 +9,22 @@ import prices as folio
 from prices import day, percent, price_on, rows, rupees, sql, telegram
 
 RANGES = {"31": "1 month", "183": "6 months", "365": "1 year", "0": "All"}
-COMMANDS = [("today", "Your portfolio now"), ("holdings", "Pick a holding"), ("markets", "Nifty, GIFT Nifty, India VIX"), ("stop", "Disconnect from Folio")]
+COMMANDS = [("today", "Your portfolio now"), ("holdings", "Pick a holding"), ("markets", "Nifty, GIFT Nifty, India VIX"), ("help", "What I can do"), ("stop", "Disconnect from Folio")]
 HOME = [{"text": "‹ Portfolio", "callback_data": "today:31"}]
-CONNECT = "To connect, open portfolio.architgupta.tech, choose the menu, then Evening summary, and use the link there."
+INTRO = """Hi, I'm the Folio bot. I keep an eye on your mutual funds and ETFs.
+
+Every evening, once the day's NAVs are in, I send you a picture of how your portfolio did. You can also ask me any time:
+
+/today  your total, the day's change and a chart
+/holdings  pick a fund to see its return, NAV, fee and rank
+/markets  Nifty 50, GIFT Nifty, India VIX and more
+/stop  disconnect this chat from Folio
+
+Or type part of a fund's name, like "small cap"."""
+STRANGER = """Hi, I'm the Folio bot. I send people a picture of how their mutual funds and ETFs did each evening, and answer questions about them.
+
+This chat isn't connected to a Folio account yet. Open Folio, choose the menu, then Evening summary, and use the link there."""
+OPEN = {"inline_keyboard": [[{"text": "Open Folio", "url": "https://portfolio.architgupta.tech"}]]}
 
 
 def exact(value):
@@ -83,9 +96,11 @@ class Reply:
 
     def __init__(self, token, chat, message=None):
         self.token, self.chat, self.message = token, chat, message
+        self.footer = False  # Turned on once we know the person can use the commands.
 
     def show(self, text, buttons=None, card=None):
         picture = folio.draw(self.token, card) if card else None
+        text += folio.FOOTER if self.footer else ""
         extra = {"reply_markup": buttons} if buttons else {}
         old = self.message
         try:
@@ -116,11 +131,15 @@ def answer(token, chat, text, message=None):
     reply = Reply(token, chat, message)
     command, _, rest = text.partition(" ")
     if command == "/start" and rest and connect(token, chat, rest.strip()):
-        reply.show("Connected. Each evening's summary will arrive here once the day's NAVs are in. Ask me any time, too.")
+        reply.show(f"You're connected.\n\n{INTRO}")
+        text = command = "/today"  # Then straight to the first picture.
     linked = rows(f"select user_id from public.telegram_links where chat_id = {chat} limit 1")
     if not linked:
-        return reply.show(f"This chat isn't connected to a Folio account. {CONNECT}")
+        return reply.show(STRANGER, OPEN)
     user = linked[0]["user_id"]
+    if message is None and (command in ("/start", "/help") or re.fullmatch(r"\W*(hi+|hey+|hello+|help|menu|start|namaste)\W*", text.lower())):
+        return reply.show(INTRO, folio.MENU)
+    reply.footer = True
     action = text if message is not None else {"/holdings": "holdings", "/markets": "markets", "/stop": "stop"}.get(command.split("@")[0], "")
 
     if action == "markets":
@@ -129,7 +148,8 @@ def answer(token, chat, text, message=None):
         return reply.show("Disconnect this chat from Folio? Your portfolio isn't touched, and you can connect again from Folio.", {"inline_keyboard": [[button("Disconnect", "stop:yes"), button("Cancel", "today:31")]]})
     if action == "stop:yes":
         sql(f"delete from public.telegram_links where user_id = '{user}' and chat_id = {chat};")
-        return reply.show("Disconnected. You won't get any more summaries.")
+        reply.footer = False
+        return reply.show("Disconnected. You won't get any more summaries. To connect again, use Evening summary in Folio's menu.", OPEN)
 
     lots, prices = folio.load_person(user)
     if not lots:
@@ -144,6 +164,8 @@ def answer(token, chat, text, message=None):
         peers = next(iter(rows(f"select data from public.fund_details where key = 'category:{category}'")), {}).get("data") if category else None
         view = fund_view(lots, prices, instrument, days, details, peers)
         return reply.show(view[0], view[2], view[1]) if view else reply.show("There are no prices for this one yet. They usually arrive by tomorrow morning.", holdings_menu(lots))
+    if message is None and command != "/today":
+        return reply.show("I couldn't match that to one of your holdings. Pick one below, or tap a command.", holdings_menu(lots))
     chart = re.fullmatch(r"today:(\d{1,4})", action)
     days = int(chart[1]) if chart else 31
     ready = folio.summary(lots, prices, days or None)

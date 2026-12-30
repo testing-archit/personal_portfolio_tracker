@@ -29,7 +29,30 @@ class Bot(unittest.TestCase):
     def test_a_fund_can_be_asked_for_by_name(self):
         self.assertEqual(self.say("small cap")[0][1]["title"], "Trust Small Cap")
         self.assertEqual(self.say("gold")[0][1]["big"], "₹900")
-        self.assertEqual(self.say("what's up")[0][1]["title"], "Folio")
+        self.assertEqual(self.say("/today")[0][1]["title"], "Folio")
+        self.assertIn("couldn't match", self.say("what's up")[0][0])
+
+    def test_introduces_itself(self):
+        for text in ("hey", "Hi!", "/start", "/help"):
+            self.assertTrue(self.say(text)[0][0].startswith("Hi, I'm the Folio bot"))
+
+    def test_connecting_introduces_the_bot_then_shows_the_portfolio(self):
+        with patch.object(bot, "connect", lambda *_: "u"):
+            said = self.say("/start abcdefghijklmnopqrst")
+        self.assertTrue(said[0][0].startswith("You're connected."))
+        self.assertEqual(said[1][1]["title"], "Folio")
+
+    def test_every_answer_ends_with_the_commands(self):
+        sent = []
+        with patch.object(bot, "rows", lambda q: [{"user_id": "u"}] if "telegram_links" in q else []), patch.object(bot.folio, "load_person", lambda user: (LOTS, PRICES)), patch.object(bot.folio, "draw", lambda *_: b"x"), \
+             patch.object(bot, "markets_text", lambda: "Markets"), patch.object(bot, "telegram", lambda token, method, body, picture=None: sent.append(body)):
+            for text in ("hey", "/help", "/today", "/holdings", "/markets", "/stop", "gold", "nonsense"):
+                bot.answer("t", 5, text)
+        self.assertEqual(len(sent), 8)
+        for body in sent:
+            text = body.get("caption") or body["text"]
+            self.assertTrue(all(c in text for c in ("/today", "/holdings", "/markets")), text)
+            self.assertLess(len(text), 1024)
 
     def test_buttons_cannot_reach_funds_the_person_does_not_hold(self):
         self.assertEqual(self.say("fund:mf:2:365", message={})[0][1]["title"], "Folio")

@@ -303,6 +303,8 @@ def load_person(user):
     return lots, prices
 
 
+# Telegram turns these into links, so each is one tap away in every message.
+FOOTER = "\n\n/today  /holdings  /markets  /help"
 MENU = {"inline_keyboard": [[{"text": "Holdings", "callback_data": "holdings"}, {"text": "Markets", "callback_data": "markets"}],
                             [{"text": "1 month", "callback_data": "today:31"}, {"text": "3 months", "callback_data": "today:92"}, {"text": "All", "callback_data": "today:0"}]]}
 
@@ -319,7 +321,7 @@ def send_summaries():
         picture = draw(token, ready[2])
         try:
             # The caption is what shows in the notification and what a screen reader reads.
-            telegram(token, "sendPhoto" if picture else "sendMessage", {"chat_id": person["chat_id"], "caption" if picture else "text": "\n".join(ready[1].split("\n")[:3]) if picture else ready[1], "reply_markup": MENU}, picture)
+            telegram(token, "sendPhoto" if picture else "sendMessage", {"chat_id": person["chat_id"], "caption" if picture else "text": ("\n".join(ready[1].split("\n")[:3]) if picture else ready[1]) + FOOTER, "reply_markup": MENU}, picture)
         except OSError as error:
             print(f"Telegram: {type(error).__name__} {getattr(error, 'code', '')}")  # Never the address: it holds the token.
             attempt.failed = True
