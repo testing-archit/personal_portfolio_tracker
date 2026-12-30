@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 export FOLIO_IMAGE=$1
 sudo install -d -o "$(id -u)" /srv/folio
 cp -r deploy/. /srv/folio/
-cp -r supabase/migrations /srv/folio/
+cp -r database/migrations /srv/folio/
 docker network create mp098_default >/dev/null
 bash /srv/folio/init-env.sh
 cd /srv/folio

@@ -1,13 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ToastProvider } from "@/components/toast";
+import { APP_BY, APP_NAME } from "@/lib/brand";
 import "./globals.css";
 
 // Kept in the repo so a build downloads nothing.
 const font = localFont({ src: "../assets/fonts/Onest-latin.woff2", variable: "--font-text", weight: "100 900" });
 
 export const metadata: Metadata = {
-  title: "Folio — Mutual Fund Tracker",
+  metadataBase: new URL("https://portfolio.architgupta.tech"),
+  title: `${APP_NAME} ${APP_BY}`,
+  applicationName: APP_NAME,
+  appleWebApp: { title: APP_NAME },
   description: "A private view of your mutual funds and ETFs.",
 };
 

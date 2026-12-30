@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { BarChart3, Target, Wallet } from "lucide-react";
@@ -30,7 +31,7 @@ function useTab(): Tab {
 }
 
 export function Brand({ away = false }: { away?: boolean }) {
-  return away ? <Link className="brand" href="/">Folio</Link> : <a className="brand" href="#holdings" onClick={(event) => open(event, "holdings")}>Folio</a>;
+  return away ? <Link className="brand" href="/"><Logo /></Link> : <a className="brand" href="#holdings" onClick={(event) => open(event, "holdings")}><Logo /></a>;
 }
 
 /** Across the top on wide screens, along the bottom on phones. */

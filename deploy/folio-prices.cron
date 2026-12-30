@@ -1,4 +1,4 @@
-# Folio prices and Telegram summary. The server clock is UTC: this is every 30 minutes from
+# Poonji prices and Telegram summary. The server clock is UTC: this is every 30 minutes from
 # 7:30 pm to 1:00 am India time, when fund houses publish NAVs, and once at 8:10 am for late ones.
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */30 14-18 * * * root flock -n /run/folio-prices.lock python3 /srv/folio/prices.py >> /var/log/folio-prices.log 2>&1

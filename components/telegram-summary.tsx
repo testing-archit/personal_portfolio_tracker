@@ -17,7 +17,7 @@ export function TelegramSummary({ on, onClose }: { on: boolean; onClose: () => v
       {on ? <div className="form-actions"><button className="quiet-button" onClick={onClose}>Close</button><button className="button danger" disabled={pending} onClick={() => run(stopTelegram, onClose)}>Turn off</button></div>
         : link === null ? <p className="form-error" role="alert">Telegram isn&apos;t answering. Close this and try again in a minute.</p>
         : <>
-          <ol className="steps"><li>{link ? <a href={link} target="_blank" rel="noreferrer">Open the Folio bot in Telegram</a> : "Getting your link"}</li><li>Press <b>Start</b> there.</li><li>Come back and press Finish.</li></ol>
+          <ol className="steps"><li>{link ? <a href={link} target="_blank" rel="noreferrer">Open the Poonji bot in Telegram</a> : "Getting your link"}</li><li>Press <b>Start</b> there.</li><li>Come back and press Finish.</li></ol>
           <div className="form-actions"><button className="quiet-button" onClick={onClose}>Cancel</button><button className="button" disabled={pending || !link} onClick={() => run(finishTelegram, onClose)}>Finish</button></div>
         </>}
     </Dialog>

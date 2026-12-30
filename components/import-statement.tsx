@@ -48,7 +48,7 @@ export function ImportStatement({ onClose }: { onClose: () => void }) {
           <div className="form-actions"><button type="button" className="quiet-button" onClick={onClose}>Cancel</button><button className="button" disabled={reading}>{reading ? <Loader2 size={16} className="spin" /> : null}Read statement</button></div>
         </form>
       ) : <>
-        <p className="hint">For each ticked fund, these purchases replace the ones in Folio. Other holdings stay as they are.</p>
+        <p className="hint">For each ticked fund, these purchases replace the ones in Poonji. Other holdings stay as they are.</p>
         <ul className="found">
           {funds.map((fund) => (
             <li key={fund.isin || fund.name}>

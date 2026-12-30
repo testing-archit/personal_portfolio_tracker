@@ -10,6 +10,7 @@ import { Holdings } from "@/components/holdings";
 import { Mix } from "@/components/mix";
 import { TabPanel } from "@/components/tabs";
 import { Unavailable } from "@/components/unavailable";
+import { APP_NAME } from "@/lib/brand";
 import { daysBetween, indiaDate } from "@/lib/dates";
 import { friendlyDate, shortDate, signedInr, signedPercent } from "@/lib/format";
 import { loadPortfolio } from "@/lib/load";
@@ -89,7 +90,7 @@ export default async function Dashboard() {
       </div>
       <footer>
         <p>{fundDate ? `Fund NAVs are from ${friendlyDate(fundDate)}. New ones usually arrive late in the evening on business days. ETF and index prices can be delayed.` : "ETF and index prices can be delayed."}</p>
-        <p>The Nifty comparison leaves out dividends. Folio tracks what you own; it isn&apos;t investment advice.</p>
+        <p>The Nifty comparison leaves out dividends. {APP_NAME} tracks what you own; it isn&apos;t investment advice.</p>
       </footer>
     </main>
   );

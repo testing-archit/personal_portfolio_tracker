@@ -7,7 +7,7 @@ node_modules
 .codex
 .bug-hunter
 .mcp.json
-supabase
+database
 deploy
 .github
 *.log

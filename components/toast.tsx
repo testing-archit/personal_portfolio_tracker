@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { restorePurchases, type Result } from "@/app/actions";
 
-const OFFLINE: Result = { ok: false, message: "Couldn't reach Folio. Check your connection and try again." };
+const OFFLINE: Result = { ok: false, message: "Couldn't reach Poonji. Check your connection and try again." };
 const ToastContext = createContext<(result: Result) => void>(() => {});
 
 /** Shows what an action did. Lives in the layout, so messages survive moving between pages. */

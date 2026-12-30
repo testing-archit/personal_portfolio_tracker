@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { amcLogo } from "@/lib/amc";
+import { COIN, MARK } from "@/lib/brand";
 import { shortDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,10 @@ function Logo({ image, name }: { image: string | null; name: string }) {
   );
 }
 
+const Brand = () => (
+  <svg width="64" height="64" viewBox="0 0 64 64" style={{ marginRight: 20 }}><rect width="64" height="64" rx="14.4" fill="#2450d3" /><path d={MARK} fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /><circle cx="32" cy="18" r="7" fill={COIN} /></svg>
+);
+
 /** Draws the Telegram bot's pictures. Only the server's own scripts can ask, proving it with the bot's token. */
 export async function POST(request: Request) {
   const token = Buffer.from(process.env.TELEGRAM_BOT_TOKEN ?? "");
@@ -57,7 +62,7 @@ export async function POST(request: Request) {
   return new ImageResponse(
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", padding: "52px 60px", background: "#0e1116", color: INK, fontFamily: "Onest, Rupee", fontSize: 32 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", height: 64 }}>
-        <div style={{ display: "flex", alignItems: "center", fontSize: 40, fontWeight: 700, color: card.logo ? INK : "#5b8def" }}>{card.logo ? <div style={{ display: "flex", marginRight: 20 }}><Logo image={logo} name={card.title} /></div> : null}{card.title}</div>
+        <div style={{ display: "flex", alignItems: "center", fontSize: 40, fontWeight: 700, color: INK }}>{card.logo ? <div style={{ display: "flex", marginRight: 20 }}><Logo image={logo} name={card.title} /></div> : <Brand />}{card.title}</div>
         <span style={{ color: SOFT }}>{card.date}</span>
       </div>
       <span style={{ height: 124, marginTop: 18, fontSize: 96, fontWeight: 700, letterSpacing: -2 }}>{card.big}</span>

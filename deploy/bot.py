@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Telegram bot, run by folio-bot.service. It answers people who connected from Folio, with
+"""The Telegram bot, run by folio-bot.service. It answers people who connected from Poonji, with
 their own portfolio only: who someone is comes from their chat, never from what they write."""
 import json, re, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -9,22 +9,22 @@ import prices as folio
 from prices import day, percent, price_on, rows, rupees, sql, telegram
 
 RANGES = {"31": "1 month", "183": "6 months", "365": "1 year", "0": "All"}
-COMMANDS = [("today", "Your portfolio now"), ("holdings", "Pick a holding"), ("markets", "Nifty, GIFT Nifty, India VIX"), ("help", "What I can do"), ("stop", "Disconnect from Folio")]
+COMMANDS = [("today", "Your portfolio now"), ("holdings", "Pick a holding"), ("markets", "Nifty, GIFT Nifty, India VIX"), ("help", "What I can do"), ("stop", "Disconnect from Poonji")]
 HOME = [{"text": "‹ Portfolio", "callback_data": "today:31"}]
-INTRO = """Hi, I'm the Folio bot. I keep an eye on your mutual funds and ETFs.
+INTRO = """Hi, I'm the Poonji bot. I keep an eye on your mutual funds and ETFs.
 
 Every evening, once the day's NAVs are in, I send you a picture of how your portfolio did. You can also ask me any time:
 
 /today  your total, the day's change and a chart
 /holdings  pick a fund to see its return, NAV, fee and rank
 /markets  Nifty 50, GIFT Nifty, India VIX and more
-/stop  disconnect this chat from Folio
+/stop  disconnect this chat from Poonji
 
 Or type part of a fund's name, like "small cap"."""
-STRANGER = """Hi, I'm the Folio bot. I send people a picture of how their mutual funds and ETFs did each evening, and answer questions about them.
+STRANGER = """Hi, I'm the Poonji bot. I send people a picture of how their mutual funds and ETFs did each evening, and answer questions about them.
 
-This chat isn't connected to a Folio account yet. Open Folio, choose the menu, then Evening summary, and use the link there."""
-OPEN = {"inline_keyboard": [[{"text": "Open Folio", "url": "https://portfolio.architgupta.tech"}]]}
+This chat isn't connected to a Poonji account yet. Open Poonji, choose the menu, then Evening summary, and use the link there."""
+OPEN = {"inline_keyboard": [[{"text": "Open Poonji", "url": "https://portfolio.architgupta.tech"}]]}
 
 
 def exact(value):
@@ -145,15 +145,15 @@ def answer(token, chat, text, message=None):
     if action == "markets":
         return reply.show(markets_text(), {"inline_keyboard": [[button("Refresh", "markets")] + HOME]})
     if action == "stop":
-        return reply.show("Disconnect this chat from Folio? Your portfolio isn't touched, and you can connect again from Folio.", {"inline_keyboard": [[button("Disconnect", "stop:yes"), button("Cancel", "today:31")]]})
+        return reply.show("Disconnect this chat from Poonji? Your portfolio isn't touched, and you can connect again from Poonji.", {"inline_keyboard": [[button("Disconnect", "stop:yes"), button("Cancel", "today:31")]]})
     if action == "stop:yes":
         sql(f"delete from public.telegram_links where user_id = '{user}' and chat_id = {chat};")
         reply.footer = False
-        return reply.show("Disconnected. You won't get any more summaries. To connect again, use Evening summary in Folio's menu.", OPEN)
+        return reply.show("Disconnected. You won't get any more summaries. To connect again, use Evening summary in Poonji's menu.", OPEN)
 
     lots, prices = folio.load_person(user)
     if not lots:
-        return reply.show("There are no holdings in your Folio yet. Add one there and it will show up here.")
+        return reply.show("There are no holdings in your Poonji yet. Add one there and it will show up here.")
     if action == "holdings":
         return reply.show("Which one?", holdings_menu(lots))
     fund = re.fullmatch(r"fund:((?:mf|etf):[A-Z0-9&_-]{1,30}):(\d{1,4})", action)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs on the server as root from /etc/cron.d/folio-prices, through the evening.
 
-Saves daily prices and fund facts for everything held in Folio, then sends the Telegram summary to anyone
+Saves daily prices and fund facts for everything held in Poonji, then sends the Telegram summary to anyone
 who asked for it, once all their funds have a new NAV. Safe to run at any time, repeatedly.
 With the argument "new" it only fills in funds added since the last run.
 """
@@ -254,13 +254,13 @@ def summary(lots, prices, days=31):
         return None
     gain, gained = value - invested, (value / invested - 1) * 100
     moved = f"{rupees(change, True)} ({percent(change / base * 100)})"
-    text = [f"Folio, {day(latest)}", f"{rupees(value)}  {moved} since {day(before)}", f"Total return {rupees(gain, True)} ({percent(gained)})", ""]
+    text = [f"Poonji, {day(latest)}", f"{rupees(value)}  {moved} since {day(before)}", f"Total return {rupees(gain, True)} ({percent(gained)})", ""]
     text += [f"{name}  {percent(move)}" for name, move in sorted(moves.items(), key=lambda m: -m[1])]
     facts = [{"label": "Total return", "text": f"{rupees(gain, True)}  {percent(gained)}", "up": gain >= 0}, {"label": "Invested", "text": rupees(invested)}]
     index, index_before = price_on(prices.get(NIFTY), latest), price_on(prices.get(NIFTY), before)
     if index and index_before:
         facts.append({"label": "Nifty 50", "text": percent((index / index_before - 1) * 100), "up": index >= index_before})
-    card = {"title": "Folio", "date": f"{day(latest)} {latest.year}", "big": rupees(value), "pill": {"text": f"{rupees(change, True)}  {percent(change / base * 100)}", "up": change >= 0},
+    card = {"title": "Poonji", "date": f"{day(latest)} {latest.year}", "big": rupees(value), "pill": {"text": f"{rupees(change, True)}  {percent(change / base * 100)}", "up": change >= 0},
             "note": f"since {day(before)}", "facts": facts, "trend": trend,
             "rows": [{"name": n, "text": rupees(v), "small": percent(moves[n]) if n in moves else "New", "up": moves[n] >= 0 if n in moves else None} for n, v in sorted(held.items(), key=lambda h: -h[1])]}
     return latest, "\n".join(text), card
@@ -276,7 +276,7 @@ def telegram(token, method, body, picture=None, timeout=30):
     if picture:
         edge = uuid.uuid4().hex
         fields = "".join(f'--{edge}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v if isinstance(v, str) else json.dumps(v)}\r\n' for k, v in body.items())
-        data = f'{fields}--{edge}\r\nContent-Disposition: form-data; name="photo"; filename="folio.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + picture + f"\r\n--{edge}--\r\n".encode()
+        data = f'{fields}--{edge}\r\nContent-Disposition: form-data; name="photo"; filename="poonji.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + picture + f"\r\n--{edge}--\r\n".encode()
         kind = f"multipart/form-data; boundary={edge}"
     with urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}", data, {"Content-Type": kind}), timeout=timeout) as response:
         return json.load(response)["result"]

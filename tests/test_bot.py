@@ -29,18 +29,18 @@ class Bot(unittest.TestCase):
     def test_a_fund_can_be_asked_for_by_name(self):
         self.assertEqual(self.say("small cap")[0][1]["title"], "Trust Small Cap")
         self.assertEqual(self.say("gold")[0][1]["big"], "₹900")
-        self.assertEqual(self.say("/today")[0][1]["title"], "Folio")
+        self.assertEqual(self.say("/today")[0][1]["title"], "Poonji")
         self.assertIn("couldn't match", self.say("what's up")[0][0])
 
     def test_introduces_itself(self):
         for text in ("hey", "Hi!", "/start", "/help"):
-            self.assertTrue(self.say(text)[0][0].startswith("Hi, I'm the Folio bot"))
+            self.assertTrue(self.say(text)[0][0].startswith("Hi, I'm the Poonji bot"))
 
     def test_connecting_introduces_the_bot_then_shows_the_portfolio(self):
         with patch.object(bot, "connect", lambda *_: "u"):
             said = self.say("/start abcdefghijklmnopqrst")
         self.assertTrue(said[0][0].startswith("You're connected."))
-        self.assertEqual(said[1][1]["title"], "Folio")
+        self.assertEqual(said[1][1]["title"], "Poonji")
 
     def test_every_answer_ends_with_the_commands(self):
         sent = []
@@ -55,7 +55,7 @@ class Bot(unittest.TestCase):
             self.assertLess(len(text), 1024)
 
     def test_buttons_cannot_reach_funds_the_person_does_not_hold(self):
-        self.assertEqual(self.say("fund:mf:2:365", message={})[0][1]["title"], "Folio")
+        self.assertEqual(self.say("fund:mf:2:365", message={})[0][1]["title"], "Poonji")
 
     def test_codes_are_checked_before_they_reach_the_database(self):
         self.assertFalse([s for s in self.say("/start x'; drop table funds; --", linked=False) if s[0] == "sql"])
