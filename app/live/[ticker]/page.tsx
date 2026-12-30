@@ -19,7 +19,8 @@ export async function generateMetadata({ params }: Props) {
 export default async function TickerPage({ params }: Props) {
   const ticker = tickerFor((await params).ticker);
   if (!ticker) notFound();
-  const [portfolio, ticks, history] = await Promise.all([loadPortfolio(await createClient()), loadTicks(), tickerHistory(ticker.id)]);
+  const supabase = await createClient();
+  const [portfolio, ticks, history] = await Promise.all([loadPortfolio(supabase), loadTicks(), tickerHistory(supabase, ticker.id)]);
   if (!portfolio) return <Unavailable />;
   return (
     <main className="shell">

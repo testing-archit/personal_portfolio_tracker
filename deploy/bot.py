@@ -227,18 +227,23 @@ def read_pdf(token, chat, reply, file_id, password):
         return reply.show("That password doesn't open the file. Send the one you chose when you asked for the statement." if password else "What's the PDF's password? It's the one you chose when you asked for the statement. I'll delete your message as soon as I've used it.", {"inline_keyboard": [[button("Cancel", "no")]]})
     if found.get("problem"):
         return reply.show(found["problem"])
-    number = wait_for(chat, "import", {"purchases": found["purchases"], "sold": found["sold"]})
+    number = wait_for(chat, "import", {"purchases": found["purchases"], "sold": found["sold"], "until": found.get("until")})
     lines = [f"• {f['name']}: {f['purchases']} purchase{'s' if f['purchases'] != 1 else ''}" + (f", {f['sales']} sale{'s' if f['sales'] != 1 else ''}" if f["sales"] else "") for f in found["funds"]]
     skipped = [f"• {f['name']}: {f['problem']}" for f in found["left"]]
-    text = "I read your statement:\n\n" + "\n".join(lines[:15]) + ("\n\nLeft out:\n" + "\n".join(skipped[:5]) if skipped else "") + "\n\nImporting replaces what Poonji has for these funds. Other holdings stay as they are."
+    text = "I read your statement:\n\n" + "\n".join(lines[:15]) + ("\n\nLeft out:\n" + "\n".join(skipped[:5]) if skipped else "") + "\n\nImporting replaces what Poonji has for these funds" + (f" up to {day(date.fromisoformat(found['until']))} {found['until'][:4]}. Newer purchases" if found.get("until") else ". Other holdings") + " stay as they are."
     reply.show(text[:3900], {"inline_keyboard": [[button("Import", f"import:{number}"), button("Cancel", "no")]]})
 
 
 def save_statement(user, found):
     known = {r["scheme_code"]: r for r in rows(f"select distinct on (scheme_code) scheme_code, name, short_name, category from public.funds where user_id = '{user}'")}
     purchases = [{**p, **{k: known[p["scheme_code"]][k] for k in ("name", "short_name", "category")}} if p["scheme_code"] in known else p for p in found["purchases"]]
-    as_person(user, f"select public.import_statement({quoted(json.dumps(purchases))}::jsonb, {quoted(json.dumps(found['sold']))}::jsonb);")
-    return len(purchases)
+    sold, count = found["sold"], len(purchases)
+    if found.get("until"):  # An older statement says nothing about what was added since.
+        until, codes = date.fromisoformat(found["until"]), ",".join(str(int(c)) for c in {p["scheme_code"] for p in purchases})
+        purchases = purchases + rows(f"select scheme_code, name, short_name, category, invested_amount, purchase_date, units, purchase_nav from public.funds where user_id = '{user}' and scheme_code in ({codes}) and purchase_date > '{until}'")
+        sold = sold + rows(f"select instrument, sale_date, units, price from public.sales where user_id = '{user}' and instrument in (select 'mf:' || c from unnest(array[{codes}]) c) and sale_date > '{until}'")
+    as_person(user, f"select public.import_statement({quoted(json.dumps(purchases))}::jsonb, {quoted(json.dumps(sold))}::jsonb);")
+    return count
 
 
 def connect(token, chat, code):

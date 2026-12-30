@@ -3,7 +3,7 @@
 import type { StatementFund } from "@/app/actions";
 
 export type ParsedFund = StatementFund & { units: number; problem: string | null };
-export type Parsed = { funds: ParsedFund[]; problem: string | null };
+export type Parsed = { funds: ParsedFund[]; problem: string | null; /** The last day the statement covers, when it says. */ until: string | null };
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const NUMBER = String.raw`\(?-?[\d,]+\.\d+\)?`;
@@ -19,6 +19,8 @@ type Folio = { isin: string; name: string; opening: number; closing: number | nu
 
 export function parseStatement(lines: string[]): Parsed {
   const folios: Folio[] = [];
+  const period = lines.slice(0, 60).join(" ").match(new RegExp(`${DATE}\\s+to\\s+${DATE}`, "i"));
+  const until = period ? toDate(period[4], period[5], period[6]) : null;
   let heading: string[] = [];
   let folio: Folio | null = null;
   for (const raw of lines) {
@@ -84,7 +86,7 @@ export function parseStatement(lines: string[]): Parsed {
     });
   }
   const funds = [...byIsin.values()];
-  return { funds, problem: funds.length ? null : folios.length ? "Every fund in this statement has been fully sold." : "No transactions found. Request the detailed statement, not the summary." };
+  return { funds, until, problem: funds.length ? null : folios.length ? "Every fund in this statement has been fully sold." : "No transactions found. Request the detailed statement, not the summary." };
 }
 
 export class WrongPassword extends Error {}

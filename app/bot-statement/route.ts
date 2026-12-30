@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (!good.length) return Response.json({ problem: `None of these funds can be imported. ${left[0].name}: ${left[0].problem}` });
     const matched = await matchStatement(good, []);
     if ("problem" in matched) return Response.json({ problem: matched.problem });
-    return Response.json({ ...matched, funds: good.map((fund) => ({ name: fund.name, purchases: fund.purchases.length, sales: fund.sales.length })), left });
+    return Response.json({ ...matched, until: parsed.until, funds: good.map((fund) => ({ name: fund.name, purchases: fund.purchases.length, sales: fund.sales.length })), left });
   } catch (error) {
     if (error instanceof WrongPassword) return Response.json({ wrongPassword: true });
     console.error("bot-statement:", error instanceof Error ? error.name : "failed");

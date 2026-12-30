@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "deploy"))
-import ask, bot, prices
+import ask, bot, gift, prices
 
 
 class Bot(unittest.TestCase):
@@ -46,6 +46,12 @@ class Prices(unittest.TestCase):
         prices.attempt.failed = False
         self.assertNotIn("999", asked)
         self.assertTrue(asked)
+
+
+class Gift(unittest.TestCase):
+    def test_reads_the_time_as_indian(self):
+        at, price = gift.read('{"giftnifty": {"TIMESTMP": "31-Dec-2026 00:55", "LASTPRICE": "25284.0"}}')
+        self.assertEqual((at.isoformat(), price), ("2026-12-31T00:55:00+05:30", 25284.0))
 
 
 if __name__ == "__main__":

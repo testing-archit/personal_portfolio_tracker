@@ -5,11 +5,12 @@ import { Loader2 } from "lucide-react";
 import { importStatement } from "@/app/actions";
 import { Dialog } from "@/components/dialog";
 import { useAction } from "@/components/toast";
-import { inr } from "@/lib/format";
+import { friendlyDate, inr } from "@/lib/format";
 import type { ParsedFund } from "@/lib/statement";
 
 export function ImportStatement({ onClose }: { onClose: () => void }) {
   const [funds, setFunds] = useState<ParsedFund[] | null>(null);
+  const [until, setUntil] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -25,7 +26,7 @@ export function ImportStatement({ onClose }: { onClose: () => void }) {
     try {
       const result = await readStatement(form.get("file") as File, String(form.get("password")));
       if (result.problem) setProblem(result.problem);
-      else setFunds(result.funds);
+      else { setFunds(result.funds); setUntil(result.until); }
     } catch (error) {
       setProblem(error instanceof WrongPassword ? "That password doesn't open this file." : "This file can't be read. Choose the PDF exactly as it was emailed to you.");
     }
@@ -48,7 +49,7 @@ export function ImportStatement({ onClose }: { onClose: () => void }) {
           <div className="form-actions"><button type="button" className="quiet-button" onClick={onClose}>Cancel</button><button className="button" disabled={reading}>{reading ? <Loader2 size={16} className="spin" /> : null}Read statement</button></div>
         </form>
       ) : <>
-        <p className="hint">For each ticked fund, these purchases replace the ones in Poonji. Other holdings stay as they are.</p>
+        <p className="hint">For each ticked fund, these purchases replace the ones in Poonji{until ? ` up to ${friendlyDate(until)}. Newer ones` : ". Other holdings"} stay as they are.</p>
         <ul className="found">
           {funds.map((fund) => (
             <li key={fund.isin || fund.name}>
@@ -57,7 +58,7 @@ export function ImportStatement({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <div className="form-actions"><button className="quiet-button" onClick={onClose}>Cancel</button><button className="button" disabled={pending || !chosen.length} onClick={() => run(() => importStatement(chosen.map(({ isin, name, purchases, sales }) => ({ isin, name, purchases, sales }))), onClose)}>{pending ? <Loader2 size={16} className="spin" /> : null}Import {chosen.length} fund{chosen.length === 1 ? "" : "s"}</button></div>
+        <div className="form-actions"><button className="quiet-button" onClick={onClose}>Cancel</button><button className="button" disabled={pending || !chosen.length} onClick={() => run(() => importStatement(chosen.map(({ isin, name, purchases, sales }) => ({ isin, name, purchases, sales })), until), onClose)}>{pending ? <Loader2 size={16} className="spin" /> : null}Import {chosen.length} fund{chosen.length === 1 ? "" : "s"}</button></div>
       </>}
     </Dialog>
   );

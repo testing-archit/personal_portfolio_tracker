@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { addMonths, indiaDate } from "@/lib/dates";
 import { loadPortfolio } from "@/lib/load";
 import { shortName } from "@/lib/fund-names";
-import { matchStatement } from "@/lib/match-statement";
+import { addedSince, matchStatement } from "@/lib/match-statement";
 import { searchFunds, type SchemeMatch } from "@/lib/search";
 import { pushHost } from "@/lib/push";
 import { createClient } from "@/lib/supabase/server";
@@ -386,15 +386,18 @@ export async function searchSchemes(query: string): Promise<SchemeMatch[]> {
 export type StatementFund = { isin: string; name: string; purchases: { date: string; amount: number; units: number }[]; sales: { date: string; units: number; price: number }[] };
 
 /** Replaces the purchases of each fund in a statement with the ones it lists. */
-export async function importStatement(funds: StatementFund[]): Promise<Result> {
+export async function importStatement(funds: StatementFund[], until: string | null): Promise<Result> {
   const { supabase } = await session();
   const valid = funds.length > 0 && funds.length <= 200 && funds.every((fund) => fund.purchases.length > 0 && fund.purchases.length <= 2000 && fund.purchases.every((p) => isDate(p.date) && p.date <= indiaDate() && p.amount > 0 && p.units > 0) && fund.sales.length <= 2000 && fund.sales.every((s) => isDate(s.date) && s.units > 0 && s.price > 0));
   if (!valid) return { ok: false, message: "There's nothing in that statement to import." };
-  const { data: own } = await supabase.from("funds").select("scheme_code,name,short_name,category");
+  const [{ data: own, error: unread }, { data: sales, error: unreadSales }] = await Promise.all([supabase.from("funds").select("*"), supabase.from("sales").select("id,instrument,sale_date,units,price")]);
+  if (unread || unreadSales) return failed("importStatement", (unread ?? unreadSales)!);
   const matched = await matchStatement(funds, (own ?? []) as Fund[]);
   if ("problem" in matched) return { ok: false, message: matched.problem! };
-  const { data, error } = await supabase.rpc("import_statement", { purchases: matched.purchases, sold: matched.sold });
-  return error ? failed("importStatement", error) : saved(`Imported ${data} purchase${data === 1 ? "" : "s"} in ${funds.length} fund${funds.length === 1 ? "" : "s"}`);
+  const kept = addedSince(new Set(matched.purchases.map((purchase) => purchase.scheme_code)), own as Fund[], sales as Sale[], until && isDate(until) ? until : null);
+  const { error } = await supabase.rpc("import_statement", { purchases: [...matched.purchases, ...kept.purchases], sold: [...matched.sold, ...kept.sold] });
+  const count = matched.purchases.length;
+  return error ? failed("importStatement", error) : saved(`Imported ${count} purchase${count === 1 ? "" : "s"} in ${funds.length} fund${funds.length === 1 ? "" : "s"}${kept.purchases.length ? `. Kept ${kept.purchases.length} newer than the statement` : ""}`);
 }
 
 async function telegram<T>(method: string, body: object = {}): Promise<T> {

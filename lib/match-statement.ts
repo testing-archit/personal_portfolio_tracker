@@ -1,9 +1,18 @@
 import type { StatementFund } from "@/app/actions";
 import { guessCategory, shortName } from "@/lib/fund-names";
 import { amfiSchemes } from "@/lib/market";
-import type { Fund } from "@/lib/types";
+import type { Fund, Sale } from "@/lib/types";
 
-type Label = Pick<Fund, "scheme_code" | "name" | "short_name" | "category">;
+type Label = Pick<Fund, "scheme_code" | "name" | "short_name" | "category"> & Partial<Pick<Fund, "invested_amount" | "purchase_date" | "units" | "purchase_nav">>;
+
+/** What a person has recorded since the statement ended. An older statement says nothing about it, so it stays. */
+export function addedSince(codes: Set<number>, own: Label[], sales: Sale[], until: string | null) {
+  if (!until) return { purchases: [], sold: [] };
+  return {
+    purchases: own.flatMap(({ scheme_code, name, short_name, category, invested_amount, purchase_date, units, purchase_nav }) => (codes.has(scheme_code) && purchase_date && purchase_date > until ? [{ scheme_code, name, short_name, category, invested_amount, purchase_date, units, purchase_nav }] : [])),
+    sold: sales.flatMap(({ instrument, sale_date, units, price }) => (codes.has(Number(instrument.slice(3))) && instrument.startsWith("mf:") && sale_date > until ? [{ instrument, sale_date, units, price }] : [])),
+  };
+}
 
 /** Turns a statement's funds into rows to save, or says why it can't. `own` keeps names people have already chosen. */
 export async function matchStatement(funds: StatementFund[], own: Label[]) {
