@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Markets } from "@/components/markets";
 import { PasswordField } from "@/components/password-field";
 import { SubmitButton } from "@/components/submit-button";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/config";
@@ -9,8 +11,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="login">
-      <div className="login-card">
+      <section className="login-form">
         <p className="brand">Folio</p>
+        <div>
         <h1>Welcome back</h1>
         <p>Sign in to see your investments.</p>
         {!configured ? <p className="form-error">Folio isn&apos;t connected to its database yet. Add the variables listed in .env.example.</p> : null}
@@ -20,7 +23,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {error ? <p className="form-error" role="alert">{error}</p> : null}
           <SubmitButton className="button" disabled={!configured} pendingLabel="Signing in">Sign in</SubmitButton>
         </form>
-      </div>
+        </div>
+      </section>
+      <Suspense fallback={<div className="markets" />}><Markets /></Suspense>
     </main>
   );
 }

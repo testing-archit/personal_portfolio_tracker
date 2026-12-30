@@ -1,0 +1,33 @@
+import sys, unittest
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "deploy"))
+import prices
+
+
+class Summary(unittest.TestCase):
+    PRICES = {"mf:1": [(date(2026, 8, 4), 10.0), (date(2026, 12, 29), 12.0), (date(2026, 12, 30), 11.0)],
+              "etf:G": [(date(2026, 12, 29), 110.0), (date(2026, 12, 30), 120.0), (date(2026, 12, 31), 500.0)]}
+    LOTS = [dict(instrument="mf:1", name="A", date="2026-08-04", amount=1000, units=None, price=None),
+            dict(instrument="etf:G", name="G", date=None, amount=500, units=5, price=100)]
+
+    def test_uses_the_day_every_fund_has_a_nav(self):
+        when, text = prices.summary(self.LOTS, self.PRICES)
+        self.assertEqual(when, date(2026, 12, 30))
+        self.assertIn("₹1,700  −₹50 (−2.86%) since 29 Dec", text)
+        self.assertIn("Total return +₹200 (+13.33%)", text)
+
+    def test_money_added_today_is_not_a_gain(self):
+        bought = dict(instrument="mf:1", name="A", date="2026-12-30", amount=1100, units=100, price=11)
+        self.assertIn("₹2,800  −₹50", prices.summary(self.LOTS + [bought], self.PRICES)[1])
+
+    def test_nothing_to_say_without_prices(self):
+        self.assertIsNone(prices.summary(self.LOTS, {}))
+
+    def test_indian_grouping(self):
+        self.assertEqual([prices.rupees(v) for v in (5, 1000, 102301, 12345678)], ["₹5", "₹1,000", "₹1,02,301", "₹1,23,45,678"])
+
+
+if __name__ == "__main__":
+    unittest.main()

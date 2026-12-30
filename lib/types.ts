@@ -1,3 +1,4 @@
+/** A row in `funds` or `etfs` is one purchase. */
 export type Fund = {
   id: string;
   user_id: string;
@@ -11,50 +12,61 @@ export type Fund = {
   purchase_nav: number | null;
 };
 
-export type NavPoint = { date: string; nav: string };
-export type PortfolioPoint = { date: string; label: string; value: number };
-export type PricePoint = { date: string; price: number };
-export type DailyMovement = { date: string; change: number; amount: number };
-
 export type Etf = {
   id: string;
   user_id: string;
   symbol: string;
-  exchange: string;
   name: string;
   short_name: string;
   category: string;
   quantity: number;
   avg_price: number;
   invested_amount: number;
-  last_price: number | null;
-  last_price_at: string | null;
+  purchase_date: string | null;
+};
+
+export type Goal = { id: string; name: string; target_amount: number; target_date: string };
+
+export type Kind = "mutual_fund" | "etf";
+export type PricePoint = { date: string; price: number };
+export type PortfolioPoint = { date: string; value: number; invested: number };
+export type DailyMovement = { date: string; change: number; amount: number };
+
+export type Purchase = {
+  id: string;
+  date: string | null;
+  amount: number;
+  units: number | null;
+  price: number | null;
+  /** Units were worked out from the NAV on the purchase date, not entered. */
+  estimated: boolean;
+  value: number;
 };
 
 export type Holding = {
+  /** Also the page address: /holding/mf-120586 or /holding/etf-GOLDIETF. */
   id: string;
-  user_id: string;
-  instrumentType: "mutual_fund" | "etf";
-  symbol: string | null;
-  schemeCode: number | null;
+  instrument: string;
+  instrumentType: Kind;
+  /** AMFI scheme code or NSE symbol. */
+  code: string;
   name: string;
   short_name: string;
   category: string;
+  /** Oldest first; undated ones lead. */
+  purchases: Purchase[];
+  firstDate: string | null;
   invested_amount: number;
-  purchase_date: string | null;
   units: number | null;
-  purchase_nav: number | null;
-  currentNav: number | null;
-  currentNavDate: string | null;
-  currentNavIsoDate: string | null;
-  effectiveUnits: number | null;
-  effectivePurchaseNav: number | null;
+  averagePrice: number | null;
+  price: number | null;
+  priceDate: string | null;
   currentValue: number;
   gain: number;
   gainPercent: number;
   isEstimated: boolean;
-  /** Price on each day since purchase, oldest first. */
+  /** Yearly return counting when each purchase was made, in percent. */
+  xirr: number | null;
   trend: PricePoint[];
-  /** Change from the price before the latest one, for the whole holding. */
-  lastMove: { amount: number; percent: number; since: string } | null;
+  lastMove: { amount: number; percent: number; since: string; date: string } | null;
 };

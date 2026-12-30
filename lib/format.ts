@@ -20,21 +20,20 @@ export function signedPercent(value: number, digits = 2) {
   return `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(digits)}%`;
 }
 
-export const compactInr = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-
-export function friendlyDate(date: string) {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(`${date}T12:00:00`));
+/** ₹8.5K, ₹5L, ₹1.2Cr. */
+export function compactInr(value: number) {
+  const [size, unit] = value >= 1e7 ? [1e7, "Cr"] : value >= 1e5 ? [1e5, "L"] : value >= 1e3 ? [1e3, "K"] : [1, ""];
+  return `₹${Number((value / size).toFixed(1))}${unit}`;
 }
 
+// Written out because browsers disagree with the server on short names ("Sep" or "Sept"),
+// which makes React throw away the page it was sent.
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 export function shortDate(date: string) {
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date(`${date}T12:00:00`));
+  return `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1].slice(0, 3)}`;
+}
+
+export function friendlyDate(date: string) {
+  return `${shortDate(date)} ${date.slice(0, 4)}`;
 }

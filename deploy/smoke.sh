@@ -47,4 +47,16 @@ const value = "base64-" + Buffer.from(JSON.stringify(a.session)).toString("base6
 const cookie = value.match(/.{1,3180}/g).map((part, i, all) => `sb-folio-gateway-auth-token${all.length > 1 ? `.${i}` : ""}=${part}`).join("; ");
 const page = await fetch("http://127.0.0.1:3000/", { headers: { cookie }, redirect: "manual" });
 expect(page.status === 200 && (await page.text()).includes("Smoke fund"), "the dashboard shows the fund", page.status);
+const holding = await fetch("http://127.0.0.1:3000/holding/mf-120586", { headers: { cookie } });
+expect((await holding.text()).includes("Remove this holding"), "the fund has its own page", holding.status);
+r = await call("/rest/v1/prices", a.token); expect(r.status === 200, "a user reads prices", r);
+r = await call("/rest/v1/prices", a.token, { instrument: "mf:120586", date: "2026-08-04", price: 1 }); expect(r.status === 403, "but can't change them", r);
+r = await call("/rest/v1/goals", a.token, { user_id: a.id, name: "Goal", target_amount: 5, target_date: "2030-01-01" }); expect(r.status === 201, "a user adds a goal", r);
+r = await call("/rest/v1/goals", b.token); expect(r.body.length === 0, "another user can't see it", r);
+const lot = { scheme_code: 120586, name: "Test fund", short_name: "Smoke fund", category: "Large Cap", invested_amount: 500, purchase_date: "2026-08-04", units: 5, purchase_nav: 100 };
+r = await call("/rest/v1/rpc/replace_fund_purchases", b.token, { purchases: [lot] }); expect(r.body === 1, "a statement import works", r);
+r = await call("/rest/v1/funds", a.token); expect(r.body.length === 1 && r.body[0].invested_amount === 1000, "and leaves other users' purchases alone", r);
+r = await call("/rest/v1/rpc/replace_fund_purchases", b.token, { purchases: [{ ...lot, units: -1 }] }); expect(r.status === 400, "a bad import is refused", r);
+r = await call("/rest/v1/funds", b.token); expect(r.body.length === 1, "and changes nothing", r);
+r = await call("/rest/v1/rpc/replace_fund_purchases", anon, { purchases: [lot] }); expect(r.status === 401, "signed-out imports are refused", r);
 JS

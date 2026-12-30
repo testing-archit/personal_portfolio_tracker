@@ -1,13 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { BarChart3, Target, Wallet } from "lucide-react";
 
-const TABS = [["holdings", "Holdings"], ["analysis", "Analysis"], ["planner", "Planner"]] as const;
+const TABS = [["holdings", "Holdings", Wallet], ["analysis", "Analysis", BarChart3], ["planner", "Planner", Target]] as const;
 type Tab = (typeof TABS)[number][0];
 
 function subscribe(onChange: () => void) {
   addEventListener("hashchange", onChange);
-  return () => removeEventListener("hashchange", onChange);
+  addEventListener("popstate", onChange);
+  return () => { removeEventListener("hashchange", onChange); removeEventListener("popstate", onChange); };
+}
+
+/** Goes through pushState so Next.js knows the address; a plain #link is forgotten on the next refresh. */
+function open(event: React.MouseEvent, id: Tab) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  if (location.hash !== `#${id}`) history.pushState(null, "", `#${id}`);
+  dispatchEvent(new Event("hashchange"));
+  scrollTo(0, 0);
 }
 
 function useTab(): Tab {
@@ -15,9 +27,14 @@ function useTab(): Tab {
   return TABS.find(([id]) => id === hash)?.[0] ?? "holdings";
 }
 
-export function TabNav() {
+export function Brand({ away = false }: { away?: boolean }) {
+  return away ? <Link className="brand" href="/">Folio</Link> : <a className="brand" href="#holdings" onClick={(event) => open(event, "holdings")}>Folio</a>;
+}
+
+/** Across the top on wide screens, along the bottom on phones. */
+export function TabNav({ away = false }: { away?: boolean }) {
   const active = useTab();
-  return <nav aria-label="Main">{TABS.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={active === id ? "page" : undefined}>{label}</a>)}</nav>;
+  return <nav aria-label="Main">{TABS.map(([id, label, Icon]) => <a key={id} href={away ? `/#${id}` : `#${id}`} onClick={(event) => { if (!away) open(event, id); }} aria-current={(away ? "holdings" : active) === id ? "page" : undefined}><Icon size={20} aria-hidden="true" />{label}</a>)}</nav>;
 }
 
 export function TabPanel({ id, children }: { id: Tab; children: React.ReactNode }) {

@@ -18,6 +18,7 @@ services:
     environment:
       SUPABASE_URL: http://folio-gateway:8000
       SUPABASE_ANON_KEY: ${ANON_KEY}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-} # Optional: turns on the evening summary.
     labels: { com.centurylinklabs.watchtower.enable: "true" } # Pulls each new release.
     depends_on: [folio-gateway]
     healthcheck:

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { ToastProvider } from "@/components/toast";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
@@ -17,7 +18,7 @@ const applyTheme = 'try{if(localStorage.getItem("folio-theme")==="light")documen
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html data-theme="dark" lang="en-IN" className={inter.variable} suppressHydrationWarning>
-      <body><script dangerouslySetInnerHTML={{ __html: applyTheme }} />{children}</body>
+      <body><script dangerouslySetInnerHTML={{ __html: applyTheme }} /><ToastProvider>{children}</ToastProvider></body>
     </html>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { friendlyDate, signedInr, signedPercent } from "@/lib/format";
+import { friendlyDate, MONTHS, signedInr, signedPercent } from "@/lib/format";
 import type { DailyMovement } from "@/lib/types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -20,7 +20,7 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
   return (
     <section className="card">
       <div className="card-head">
-        <div><h2>Daily changes</h2><p>{up} days up and {down} down since you started.</p></div>
+        <div><h2>Daily changes</h2><p>{up} days up and {down} down in all.</p></div>
         <p className="readout" aria-live="polite"><span>{friendlyDate(shown.date)}</span><strong className={shown.change >= 0 ? "up" : "down"}>{signedPercent(shown.change)}</strong><span className="money">{signedInr(shown.amount)}</span></p>
       </div>
       <div className="months" onPointerLeave={() => setActive(null)}>
@@ -31,7 +31,7 @@ export function Calendar({ movements }: { movements: DailyMovement[] }) {
             .filter((day) => day.weekday < 5);
           return (
             <div key={month} className="month">
-              <h3>{new Intl.DateTimeFormat("en-IN", { month: "long" }).format(new Date(year, number - 1, 1))}</h3>
+              <h3>{MONTHS[number - 1]}</h3>
               <div className="days">
                 {DAYS.map((day) => <span key={day} className="dow"><abbr title={day}>{day[0]}</abbr></span>)}
                 {days.map(({ date, weekday }, i) => {
