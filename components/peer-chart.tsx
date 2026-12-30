@@ -46,7 +46,7 @@ export function PeerChart({ peers, code }: { peers: Peers; code: string }) {
         ))}
       </svg>
       <p className="peer-scale"><span>{signedPercent(low, 1)}</span><span>{signedPercent(high, 1)}</span></p>
-      <p className="peer-shown" aria-live="polite"><span>{shown.code === code ? "This fund" : shown.name}</span><strong className={tone(shown.value)}>{signedPercent(shown.value, 1)}</strong></p>
+      <p className="peer-shown" aria-live="polite"><span>{shown.code === code ? "This fund" : shown.name}</span><strong className={tone(shown.value, 1)}>{signedPercent(shown.value, 1)}</strong></p>
       <p className="peer-shown"><span><i />Category average</span><strong>{signedPercent(average, 1)}</strong></p>
       <p className="hint">Direct plans{peers.date ? `, ${friendlyDate(peers.date)}` : ""}. A high rank one year often doesn&apos;t last.</p>
     </div>

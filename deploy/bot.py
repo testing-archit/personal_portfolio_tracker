@@ -68,7 +68,7 @@ def fund_view(lots, prices, instrument, days, details=None, peers=None):
     gain, gained, move = value - invested, (value / invested - 1) * 100, (now / then - 1) * 100
     name, unit = own[0]["name"], "NAV" if instrument.startswith("mf:") else "Price"
     shown = folio.thin([{"date": d.isoformat(), "value": p} for d, p in points if not days or d >= latest - timedelta(days=days)])
-    facts = [{"label": "Total return", "text": f"{rupees(gain, True)}  {percent(gained)}", "up": gain >= 0}, {"label": "Invested", "text": rupees(invested)}, {"label": unit, "text": exact(now)}]
+    facts = [{"label": "Total return", "text": f"{rupees(gain, True)}  {percent(gained)}", "up": folio.up(gain, 0)}, {"label": "Invested", "text": rupees(invested)}, {"label": unit, "text": exact(now)}]
     if all(units):
         facts.append({"label": "Average paid", "text": exact(invested / sum(units))})
     if details and details.get("fee"):
@@ -76,8 +76,8 @@ def fund_view(lots, prices, instrument, days, details=None, peers=None):
     rank = rank_of(details or {}, peers or {})
     if rank:
         facts.append({"label": "1-year rank", "text": f"{rank[0]} of {rank[1]}"})
-    card = {"title": name if len(name) < 30 else name[:28] + "…", "logo": name, "date": day(latest), "big": rupees(value), "pill": {"text": percent(move), "up": move >= 0}, "note": f"since {day(before)}",
-            "facts": facts, "trend": shown, "rows": []}
+    card = {"title": name if len(name) < 30 else name[:28] + "…", "logo": name, "date": day(latest), "big": rupees(value), "pill": {"text": percent(move), "up": folio.up(move)}, "note": f"since {day(before)}",
+            "facts": facts, "trend": shown, "measure": unit, "rows": []}
     text = f"{name}\n{rupees(value)}, {percent(move)} since {day(before)}\nTotal return {rupees(gain, True)} ({percent(gained)})\n{unit} chart: {RANGES.get(str(days), 'All').lower()}"
     buttons = [[button(("• " if key == str(days) else "") + label, f"fund:{instrument}:{key}") for key, label in RANGES.items()], [button("‹ Holdings", "holdings")] + HOME]
     return text, card, {"inline_keyboard": buttons}
@@ -86,7 +86,7 @@ def fund_view(lots, prices, instrument, days, details=None, peers=None):
 def markets_text():
     with urllib.request.urlopen("http://127.0.0.1:3020/markets", timeout=15) as response:
         quotes = json.load(response)
-    lines = [f"{'🟢' if q['change'] >= 0 else '🔴'} {q['name']}  {q.get('prefix') or ''}{q['price']:,.2f}  {percent(q['change'])}" + ("  live" if q.get("live") else "") for q in quotes]
+    lines = [f"{ {True: '🟢', False: '🔴', None: '⚪'}[folio.up(q['change'])]} {q['name']}  {q.get('prefix') or ''}{q['price']:,.2f}  {percent(q['change'])}" + ("  live" if q.get("live") else "") for q in quotes]
     return "Markets\n\n" + "\n".join(lines) if lines else "Market prices aren't available right now. Try again in a minute."
 
 

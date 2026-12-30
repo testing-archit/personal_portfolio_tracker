@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { daysBetween } from "@/lib/dates";
-import { friendlyDate, inr } from "@/lib/format";
+import { friendlyDate, inr, signedInr, tone } from "@/lib/format";
 import type { Flow } from "@/lib/types";
 import { Fold } from "@/components/fold";
 
@@ -24,7 +24,7 @@ export function AgainstSafe({ flows, current, left, today, inflation }: { flows:
   const first = flows.reduce((a, b) => (b.date < a.date ? b : a)).date;
   const ahead = current - rows[1].value;
   return (
-    <Fold title="What if you'd used a fixed deposit?" note={ahead >= 0 ? "You're ahead of a deposit" : "You're behind a deposit"} value={<span className="money">{inr.format(Math.abs(ahead))}</span>}>
+    <Fold title="What if you'd used a fixed deposit?" note={{ up: "You're ahead of a deposit", down: "You're behind a deposit", flat: "You're level with a deposit" }[tone(ahead, 0)]} value={<span className={`money ${tone(ahead, 0)}`}>{signedInr(ahead)}</span>}>
       <p className="hint">The <span className="money">{inr.format(paid)}</span> you put in since {friendlyDate(first)}{flows.some((flow) => flow.amount < 0) ? ", less what you took out" : ""}, had it gone into a deposit on the same days. You&apos;re {ahead >= 0 ? "ahead" : "behind"} by <span className="money">{inr.format(Math.abs(ahead))}</span>, before tax on either.</p>
       <ul className="company-bars safe">{rows.map((row) => <li key={row.name}><p><span>{row.name}</span><b className="money">{inr.format(row.value)}</b></p><div className="bar-line"><i style={{ width: `${((row.value - low) / (high - low || 1)) * 100}%`, background: row.color }} /></div></li>)}</ul>
       <label className="rate"><span>Deposit rate <output>{rate}%</output></span><input type="range" min="3" max="9" step="0.1" value={rate} onChange={(event) => setRate(Number(event.target.value))} /></label>

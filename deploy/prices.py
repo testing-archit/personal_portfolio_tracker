@@ -318,15 +318,25 @@ def update_details(only_new=False):
     return len(ready)
 
 
+def sign_of(value, digits=0):
+    """'+', '−' or, when it rounds to nothing, ''."""
+    return "" if round(abs(value), digits) == 0 else "+" if value > 0 else "−"
+
+
+def up(value, digits=2):
+    """What a picture's colour follows: True for a gain, False for a loss, None for no change worth showing."""
+    return {"+": True, "−": False, "": None}[sign_of(value, digits)]
+
+
 def rupees(value, sign=False):
     whole = str(abs(round(value)))
     head, tail = whole[:-3], whole[-3:]
     head = re.sub(r"(\d)(?=(\d\d)+$)", r"\1,", head)
-    return (("+" if value >= 0 else "−") if sign else "") + "₹" + (head + "," if head else "") + tail
+    return (sign_of(value) if sign else "") + "₹" + (head + "," if head else "") + tail
 
 
 def percent(value):
-    return f"{'+' if value >= 0 else '−'}{abs(value):.2f}%"
+    return f"{sign_of(value, 2)}{abs(value):.2f}%"
 
 
 def day(d):
@@ -370,7 +380,13 @@ def summary(lots, prices, days=31):
         return price * lot["units"] if price and lot["units"] else lot["amount"]
 
     dates = thin(sorted({d for i in funds for d, _ in prices[i] if start <= d.isoformat() <= latest.isoformat()}))
-    trend = [{"date": d.isoformat(), "value": sum(worth(l, d) for l in everything if (not l["date"] or l["date"] <= d.isoformat()) and (not l.get("sold") or l["sold"] > d.isoformat()))} for d in dates]
+
+    def gained_by(lot, when):
+        """What a purchase had made or lost by a day, whether or not it's since been sold."""
+        return (lot["proceeds"] if lot.get("sold") and lot["sold"] <= when.isoformat() else worth(lot, when)) - lot["amount"]
+
+    # The gain and not the value: money added would otherwise look like a rise.
+    trend = [{"date": d.isoformat(), "value": sum(gained_by(l, d) for l in everything if not l["date"] or l["date"] <= d.isoformat())} for d in dates]
     value, invested = sum(worth(l, latest) for l in lots), sum(l["amount"] for l in lots)
     change = base = 0
     moves, held = {}, {}
@@ -387,13 +403,13 @@ def summary(lots, prices, days=31):
     moved = f"{rupees(change, True)} ({percent(change / base * 100)})"
     text = [f"Poonji, {day(latest)}", f"{rupees(value)}  {moved} since {day(before)}", f"Total return {rupees(gain, True)} ({percent(gained)})", ""]
     text += [f"{name}  {percent(move)}" for name, move in sorted(moves.items(), key=lambda m: -m[1])]
-    facts = [{"label": "Total return", "text": f"{rupees(gain, True)}  {percent(gained)}", "up": gain >= 0}, {"label": "Invested", "text": rupees(invested)}]
+    facts = [{"label": "Total return", "text": f"{rupees(gain, True)}  {percent(gained)}", "up": up(gain, 0)}, {"label": "Invested", "text": rupees(invested)}]
     index, index_before = price_on(prices.get(NIFTY), latest), price_on(prices.get(NIFTY), before)
     if index and index_before:
-        facts.append({"label": "Nifty 50", "text": percent((index / index_before - 1) * 100), "up": index >= index_before})
-    card = {"title": "Poonji", "date": f"{day(latest)} {latest.year}", "big": rupees(value), "pill": {"text": f"{rupees(change, True)}  {percent(change / base * 100)}", "up": change >= 0},
-            "note": f"since {day(before)}", "facts": facts, "trend": trend,
-            "rows": [{"name": n, "text": rupees(v), "small": percent(moves[n]) if n in moves else "New", "up": moves[n] >= 0 if n in moves else None} for n, v in sorted(held.items(), key=lambda h: -h[1])]}
+        facts.append({"label": "Nifty 50", "text": percent((index / index_before - 1) * 100), "up": up((index / index_before - 1) * 100)})
+    card = {"title": "Poonji", "date": f"{day(latest)} {latest.year}", "big": rupees(value), "pill": {"text": f"{rupees(change, True)}  {percent(change / base * 100)}", "up": up(change, 0)},
+            "note": f"since {day(before)}", "facts": facts, "trend": trend, "measure": "Gain or loss", "signed": True,
+            "rows": [{"name": n, "text": rupees(v), "small": percent(moves[n]) if n in moves else "New", "up": up(moves[n]) if n in moves else None} for n, v in sorted(held.items(), key=lambda h: -h[1])]}
     return latest, "\n".join(text), card
 
 

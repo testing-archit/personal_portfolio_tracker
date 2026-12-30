@@ -50,13 +50,15 @@ export function TickerDetail({ name, prefix, initial, id, history }: { name: str
     if (id === "GIFT" && from && lines[key]!.at(-1)![0] - from < DAYS[key] * 0.8 * 86_400_000) return [];
     return first && price ? [[label, (price / first - 1) * 100] as const] : [];
   });
+  // Today's change is counted from the last close, so that's what today's chart is measured against.
+  const close = range === "1D" && tick ? tick.price / (1 + tick.change / 100) : null;
   return (
     <>
       <section className="card">
         <div className="card-head"><h1>{name}</h1>{options.length > 1 ? <Ranges options={options} value={range} onChange={setRange} /> : null}</div>
         {price ? <p className="quote-now"><span key={price} className={tick?.went}>{money(price)}</span>{tick ? <small className={tone(tick.change)}>{signedPercent(tick.change)}</small> : null}</p> : <p className="hint">Waiting for the first price.</p>}
         {tick ? <p className="quote-when" suppressHydrationWarning>{now && now - tick.time < 900_000 ? <i className="live-dot" /> : null}Last traded {ago(tick.time, now ?? tick.time + 3_600_001)}</p> : null}
-        {line.length ? <LineChart key={range} label={`${name} by date`} dates={dates} values={line.map((point) => point[1])} written={WRITTEN[range] ?? DATED} describe={(i) => `${(WRITTEN[range] ?? DATED).tip(dates[i])}, ${money(line[i][1])}`} tip={(i) => <strong>{money(line[i][1])}</strong>} />
+        {line.length ? <LineChart key={range} label={`${name} by date`} dates={dates} values={line.map((point) => point[1])} base={close ? { label: "Previous close", values: line.map(() => close) } : undefined} written={WRITTEN[range] ?? DATED} describe={(i) => `${(WRITTEN[range] ?? DATED).tip(dates[i])}, ${money(line[i][1])}`} tip={(i) => <strong>{money(line[i][1])}</strong>} />
           : id === "GIFT" ? <p className="hint">The chart starts once Poonji has recorded about 15 minutes of trading. Until then, <Link href="/live/nifty-50">see the Nifty 50</Link>, which it follows.</p> : <p className="hint">The chart couldn&apos;t load. Reload the page to try again.</p>}
         {line.length && id === "GIFT" ? <p className="hint">NSE publishes only the latest price, so Poonji records it every minute. This chart started on 31 Dec 2026 and grows from there.</p> : null}
       </section>

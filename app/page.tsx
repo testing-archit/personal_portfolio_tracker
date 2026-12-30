@@ -20,7 +20,7 @@ import { Unavailable } from "@/components/unavailable";
 import { Xray } from "@/components/xray";
 import { APP_NAME } from "@/lib/brand";
 import { addDays, addMonths, daysBetween, indiaDate } from "@/lib/dates";
-import { friendlyDate, shortDate, signedInr, signedPercent, tone } from "@/lib/format";
+import { against, friendlyDate, shortDate, signedInr, signedPercent, tone } from "@/lib/format";
 import { milestones, onThisDay, periodMove, streak, whyItMoved } from "@/lib/insights";
 import { loadPortfolio } from "@/lib/load";
 import { NIFTY } from "@/lib/market";
@@ -95,8 +95,8 @@ export default async function Dashboard() {
         <TabPanel id="holdings">
           <Hero series={series} nifty={nifty} current={current} invested={invested}>
             <dl className="hero-stats">
-              {quiet ? (week ? <div><dt>This week</dt><dd className={tone(week.amount)}><span className="money">{signedInr(week.amount)}</span><small>{signedPercent(week.percent)}</small></dd></div> : null) : latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={tone(latest.amount)}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}
-              {niftyPercent !== null ? <div><dt>Against Nifty 50</dt><dd className={overall >= niftyPercent ? "up" : "down"}>{Math.abs(overall - niftyPercent).toFixed(1)}% {overall >= niftyPercent ? "ahead" : "behind"}</dd></div> : null}
+              {quiet ? (week ? <div><dt>This week</dt><dd className={tone(week.amount)}><span className="money">{signedInr(week.amount)}</span>{week.amount * week.percent >= 0 ? <small>{signedPercent(week.percent)}</small> : null}</dd></div> : null) : latest ? <div><dt>Day change, {shortDate(latest.date)}</dt><dd className={tone(latest.amount)}><span className="money">{signedInr(latest.amount)}</span><small>{signedPercent(latest.change)}</small></dd></div> : null}
+              {niftyPercent !== null ? <div><dt>Against Nifty 50</dt><dd className={against(overall, niftyPercent).side}>{against(overall, niftyPercent).text}</dd></div> : null}
             </dl>
           </Hero>
           <Today greeting={greeting} quiet={quiet} why={whyItMoved(holdings)} soon={soon} sip={nextSip} marks={milestones(series, start, today)} months={streak(all, today)} past={onThisDay(series, today)} now={current} year={today.slice(5, 7) === "12" ? "Your year so far" : today.slice(5, 7) === "01" ? `Your ${Number(today.slice(0, 4)) - 1}` : null} />
@@ -105,10 +105,10 @@ export default async function Dashboard() {
         </TabPanel>
         <TabPanel id="analysis">
           <dl className="card summary">
-            <div><dt><Term word="xirr" /></dt>{yearly === null ? <><dd>Not yet</dd><dd className="note">Needs a month of history</dd></> : <><dd className={tone(yearly)}>{signedPercent(yearly, 1)}</dd><dd className="note">{undated.length ? `Leaves out ${undated.length === 1 ? undated[0].short_name : `${undated.length} holdings`}: no purchase date` : months < 12 ? `Early figure, from ${months} month${months === 1 ? "" : "s"}` : "Counts when you invested"}</dd></>}</div>
-            {niftyPercent !== null ? <div><dt>Compared with Nifty 50</dt><dd className={overall >= niftyPercent ? "up" : "down"}>{Math.abs(overall - niftyPercent).toFixed(1)}% {overall >= niftyPercent ? "ahead" : "behind"}</dd><dd className="note">You {signedPercent(overall, 1)}, index {signedPercent(niftyPercent, 1)}</dd></div> : null}
-            <div><dt>Best point</dt><dd className={gainOf(best) >= 0 ? "up" : "down"}><span className="money">{signedInr(gainOf(best))}</span></dd><dd className="note">{friendlyDate(best.date)}</dd></div>
-            <div><dt>Worst point</dt><dd className={gainOf(worst) >= 0 ? "up" : "down"}><span className="money">{signedInr(gainOf(worst))}</span></dd><dd className="note">{friendlyDate(worst.date)}</dd></div>
+            <div><dt><Term word="xirr" /></dt>{yearly === null ? <><dd>Not yet</dd><dd className="note">Needs a month of history</dd></> : <><dd className={tone(yearly, 1)}>{signedPercent(yearly, 1)}</dd><dd className="note">{undated.length ? `Leaves out ${undated.length === 1 ? undated[0].short_name : `${undated.length} holdings`}: no purchase date` : months < 12 ? `Early figure, from ${months} month${months === 1 ? "" : "s"}` : "Counts when you invested"}</dd></>}</div>
+            {niftyPercent !== null ? <div><dt>Compared with Nifty 50</dt><dd className={against(overall, niftyPercent).side}>{against(overall, niftyPercent).text}</dd><dd className="note">You {signedPercent(overall, 1)}, index {signedPercent(niftyPercent, 1)}</dd></div> : null}
+            <div><dt>Best point</dt><dd className={tone(gainOf(best), 0)}><span className="money">{signedInr(gainOf(best))}</span></dd><dd className="note">{friendlyDate(best.date)}</dd></div>
+            <div><dt>Worst point</dt><dd className={tone(gainOf(worst), 0)}><span className="money">{signedInr(gainOf(worst))}</span></dd><dd className="note">{friendlyDate(worst.date)}</dd></div>
           </dl>
           <QuickLink className="card fold-link" href="/tax"><ReceiptText size={20} aria-hidden="true" /><span className="grow"><h2>Tax</h2><p>Tax-free gains left this year, and what selling would cost</p></span><ChevronRight size={18} aria-hidden="true" /></QuickLink>
           <Contribution holdings={holdings} />

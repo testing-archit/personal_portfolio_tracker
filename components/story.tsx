@@ -1,29 +1,37 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Share2, X } from "lucide-react";
 import { Badge } from "@/components/badge";
 import { sharePicture } from "@/lib/share";
-import { tone } from "@/lib/format";
+import { signedPercent, tone } from "@/lib/format";
 
-export type Slide = { title: string; text: string; big?: string; tone?: boolean } & (
+export type Slide = { title: string; text: string; big?: string; tone?: string } & (
   | { kind: "line"; points: number[]; whole?: boolean }
   | { kind: "bars"; bars: { name: string; category: string; value: number; note: string }[] }
   | { kind: "versus"; bars: { name: string; value: number; category?: undefined; note?: undefined }[] }
   | { kind: "words"; days?: number[]; cheer?: boolean }
 );
 
-const percent = (value: number) => `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(1)}%`;
-
-/** Gains are drawn around zero; a `whole` value fills the space it moves in. */
+/** Gains are drawn around zero, green above it and red below; a `whole` value fills the space it moves in. */
 function Line({ points, whole }: { points: number[]; whole?: boolean }) {
+  const clip = useId();
   if (points.length < 2) return null;
   const [low, high] = whole ? [Math.min(...points), Math.max(...points)] : [Math.min(0, ...points), Math.max(0, ...points)];
   const floor = whole ? 200 : 10 + (1 - (0 - low) / (high - low || 1)) * 180;
   const y = (value: number) => 10 + (1 - (value - low) / (high - low || 1)) * 180;
   const path = points.map((value, i) => `${i ? "L" : "M"}${(i / (points.length - 1)) * 400} ${y(value).toFixed(1)}`).join("");
-  return <svg className={`story-line ${points.at(-1)! >= (whole ? points[0] : 0) ? "rising" : "falling"}`} viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><path d={`${path}L400 ${floor}L0 ${floor}Z`} fill="currentColor" opacity="0.18" />{whole ? null : <path d={`M0 ${floor}H400`} className="zero" vectorEffect="non-scaling-stroke" />}<path d={path} className="edge" vectorEffect="non-scaling-stroke" /></svg>;
+  const drawn = <><path d={`${path}L400 ${floor}L0 ${floor}Z`} fill="currentColor" opacity="0.18" /><path d={path} className="edge" vectorEffect="non-scaling-stroke" /></>;
+  return (
+    <svg className={`story-line ${whole ? "plain" : ""}`} viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+      {whole ? drawn : <>
+        <clipPath id={`${clip}-up`}><rect y="-10" width="400" height={floor + 10} /></clipPath><clipPath id={`${clip}-down`}><rect y={floor} width="400" height="220" /></clipPath>
+        <path d={`M0 ${floor}H400`} className="zero" vectorEffect="non-scaling-stroke" />
+        <g className="up" clipPath={`url(#${clip}-up)`}>{drawn}</g><g className="down" clipPath={`url(#${clip}-down)`}>{drawn}</g>
+      </>}
+    </svg>
+  );
 }
 
 function Art({ slide }: { slide: Slide }) {
@@ -33,13 +41,13 @@ function Art({ slide }: { slide: Slide }) {
     return <ul className={slide.kind === "versus" ? "story-bars versus" : "story-bars"}>{slide.bars.slice(0, 7).map((bar, i) => (
       <li key={bar.name} style={{ "--i": i } as React.CSSProperties}>
         {bar.category ? <Badge name={bar.name} category={bar.category} /> : null}
-        <div><p><span>{bar.name}</span><b className={tone(bar.value)}>{percent(bar.value)}</b></p><i className={bar.value >= 0 ? "rising" : "falling"}><i style={{ width: `${Math.max(2, (Math.abs(bar.value) / most) * 100)}%` }} /></i>{bar.note ? <small className="money">{bar.note}</small> : null}</div>
+        <div><p><span>{bar.name}</span><b className={tone(bar.value, 1)}>{signedPercent(bar.value, 1)}</b></p><i className={bar.value >= 0 ? "rising" : "falling"}><i style={{ width: `${Math.max(2, (Math.abs(bar.value) / most) * 100)}%` }} /></i>{bar.note ? <small className="money">{bar.note}</small> : null}</div>
       </li>
     ))}</ul>;
   }
   if (slide.days) {
     const most = Math.max(0.01, ...slide.days.map(Math.abs));
-    return <div className="story-days" aria-hidden="true">{slide.days.map((value, i) => <i key={i} className={value >= 0 ? "rise" : "fall"} style={{ "--i": i, height: `${8 + (Math.abs(value) / most) * 42}%` } as React.CSSProperties} />)}</div>;
+    return <div className="story-days" aria-hidden="true">{slide.days.map((value, i) => <i key={i} className={{ up: "rise", down: "fall", flat: "none" }[tone(value)]} style={{ "--i": i, height: `${8 + (Math.abs(value) / most) * 42}%` } as React.CSSProperties} />)}</div>;
   }
   // The coin from the logo, dropped once per milestone.
   return slide.cheer ? <div className="story-coins" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i, left: `${(i * 37 + 9) % 94}%` } as React.CSSProperties} />)}</div> : null;
@@ -71,7 +79,7 @@ export function Story({ slides, share }: { slides: Slide[]; share: "week" | "yea
         <div className="story-top"><div className="story-steps" role="progressbar" aria-label="Slide" aria-valuemin={1} aria-valuemax={slides.length} aria-valuenow={at + 1}>{slides.map((_, i) => <i key={i} className={i <= at ? "on" : ""} />)}</div><button className="icon-button" aria-label="Close" onClick={close}><X size={20} /></button></div>
         <section key={at} className="story-slide" aria-live="polite">
           <h1>{slide.title}</h1>
-          {slide.big ? <p className={`story-big money ${slide.tone === undefined ? "" : slide.tone ? "up" : "down"}`}>{slide.big}</p> : null}
+          {slide.big ? <p className={`story-big money ${slide.tone ?? ""}`}>{slide.big}</p> : null}
           <p className="story-text">{slide.text}</p>
           <div className="story-art"><Art slide={slide} /></div>
         </section>

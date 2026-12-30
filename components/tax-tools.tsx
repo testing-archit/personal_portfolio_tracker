@@ -5,7 +5,7 @@ import { Download } from "lucide-react";
 import { saveSettings } from "@/app/actions";
 import { useAction } from "@/components/toast";
 import { download } from "@/lib/download";
-import { friendlyDate, inr, signedInr } from "@/lib/format";
+import { friendlyDate, inr, signedInr, tone } from "@/lib/format";
 import { taxYearName, type Kind } from "@/lib/tax";
 
 export function SlabPicker({ slab }: { slab: number }) {
@@ -33,7 +33,7 @@ export function GainsReport({ gains, year }: { gains: Row[]; year: number }) {
       </div>
       {rows.length ? <table>
         <thead><tr><th>Sold</th><th className="c-invested">Bought</th><th className="c-invested">Cost</th><th>Received</th><th>Gain</th></tr></thead>
-        <tbody>{rows.map((row, i) => <tr key={i}><td><strong>{row.short}</strong><small>{friendlyDate(row.soldOn)}</small></td><td className="c-invested">{row.boughtOn ? friendlyDate(row.boughtOn) : "No date"}</td><td className="c-invested money">{inr.format(row.cost)}</td><td className="money">{inr.format(row.proceeds)}</td><td className={row.proceeds >= row.cost ? "up" : "down"}><span className="money">{signedInr(row.proceeds - row.cost)}</span><small>{row.long ? "Long-term" : "Short-term"}</small></td></tr>)}</tbody>
+        <tbody>{rows.map((row, i) => <tr key={i}><td><strong>{row.short}</strong><small>{friendlyDate(row.soldOn)}</small></td><td className="c-invested">{row.boughtOn ? friendlyDate(row.boughtOn) : "No date"}</td><td className="c-invested money">{inr.format(row.cost)}</td><td className="money">{inr.format(row.proceeds)}</td><td className={tone(row.proceeds - row.cost, 0)}><span className="money">{signedInr(row.proceeds - row.cost)}</span><small>{row.long ? "Long-term" : "Short-term"}</small></td></tr>)}</tbody>
       </table> : <p className="nothing">No sales in {taxYearName(shown)}. Open a holding and choose Record a sale to add one.</p>}
     </section>
   );

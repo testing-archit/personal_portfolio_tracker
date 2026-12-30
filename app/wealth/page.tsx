@@ -8,7 +8,7 @@ import { LeaveShare, Sharing } from "@/components/sharing";
 import { Unavailable } from "@/components/unavailable";
 import { indiaDate } from "@/lib/dates";
 import { loadFamily } from "@/lib/family";
-import { inr, signedInr, signedPercent } from "@/lib/format";
+import { inr, signedInr, signedPercent, tone } from "@/lib/format";
 import { loadPortfolio } from "@/lib/load";
 import { goldGram } from "@/lib/market";
 import { createClient } from "@/lib/supabase/server";
@@ -62,8 +62,8 @@ export default async function WealthPage() {
         <div className="grid even">
           <section className="card">
             <CardHead title="Family" note={<>{family.length ? "Everyone who shares their portfolio with you." : "When someone in your family invites you, their portfolio appears here and is added up with yours."}</>} />
-            {family.length ? <><p className="big money">{inr.format(together)}<small className={together >= paid ? "up" : "down"}> {signedPercent((together / paid - 1) * 100)}</small></p>
-              <ul className="lines">{members.map((member) => <li key={member.id ?? "me"}><span className="grow"><strong>{member.name}</strong><small className={member.value >= member.invested ? "up" : "down"}><span className="money">{signedInr(member.value - member.invested)}</span> {member.invested ? signedPercent((member.value / member.invested - 1) * 100) : ""}</small></span><strong className="money">{inr.format(member.value)}</strong>{member.id ? <><LeaveShare id={member.id} name={member.name} /><Link className="icon-button" href={`/family/${member.id}`} aria-label={`Open ${member.name}'s portfolio`}><ChevronRight size={17} /></Link></> : null}</li>)}</ul></> : null}
+            {family.length ? <><p className="big money">{inr.format(together)}{paid ? <small className={tone((together / paid - 1) * 100)}> {signedPercent((together / paid - 1) * 100)}</small> : null}</p>
+              <ul className="lines">{members.map((member) => <li key={member.id ?? "me"}><span className="grow"><strong>{member.name}</strong><small className={tone(member.value - member.invested, 0)}><span className="money">{signedInr(member.value - member.invested)}</span> {member.invested ? signedPercent((member.value / member.invested - 1) * 100) : ""}</small></span><strong className="money">{inr.format(member.value)}</strong>{member.id ? <><LeaveShare id={member.id} name={member.name} /><Link className="icon-button" href={`/family/${member.id}`} aria-label={`Open ${member.name}'s portfolio`}><ChevronRight size={17} /></Link></> : null}</li>)}</ul></> : null}
           </section>
           <Sharing shares={live} me={auth?.claims.sub ?? ""} />
         </div>

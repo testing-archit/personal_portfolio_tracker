@@ -12,15 +12,15 @@ export function Contribution({ holdings }: { holdings: Holding[] }) {
   const spread = high - low || 1;
   const zero = (-low / spread) * 100;
   return (
-    <Fold title="Gain or loss by holding" note={ordered[0].gain > 0 ? `${ordered[0].short_name} has made the most` : "Nothing is in profit yet"} value={<span className={`money ${tone(ordered[0].gain)}`}>{signedInr(ordered[0].gain)}</span>}>
+    <Fold title="Gain or loss by holding" note={tone(ordered[0].gain, 0) === "up" ? `${ordered[0].short_name} has made the most` : "Nothing is in profit yet"} value={<span className={`money ${tone(ordered[0].gain, 0)}`}>{signedInr(ordered[0].gain)}</span>}>
       <ul className="bars">
         {ordered.map((holding) => {
           const width = (Math.abs(holding.gain) / spread) * 100;
           return (
             <li key={holding.id}>
               <span className="named"><Badge name={holding.short_name} category={holding.category} /><QuickLink href={`/holding/${holding.id}`}>{holding.short_name}</QuickLink></span>
-              <div className="bar-track"><i className={tone(holding.gain)} style={{ left: `${holding.gain >= 0 ? zero : zero - width}%`, width: `${Math.max(width, 0.4)}%` }} /><em style={{ left: `${zero}%` }} /></div>
-              <strong className={`money ${tone(holding.gain)}`}>{signedInr(holding.gain)}</strong>
+              <div className="bar-track"><i className={tone(holding.gain, 0)} style={{ left: `${holding.gain >= 0 ? zero : zero - width}%`, width: `${Math.max(width, 0.4)}%` }} /><em style={{ left: `${zero}%` }} /></div>
+              <strong className={`money ${tone(holding.gain, 0)}`}>{signedInr(holding.gain)}</strong>
             </li>
           );
         })}

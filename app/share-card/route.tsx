@@ -2,7 +2,7 @@
 import { ImageResponse } from "next/og";
 import { APP_BY, APP_NAME } from "@/lib/brand";
 import { addDays, indiaDate } from "@/lib/dates";
-import { signedPercent } from "@/lib/format";
+import { signedPercent, tone } from "@/lib/format";
 import { periodMove } from "@/lib/insights";
 import { loadPortfolio } from "@/lib/load";
 import { NIFTY } from "@/lib/market";
@@ -33,13 +33,13 @@ export async function GET(request: Request) {
   const [then, now] = [priceOn(nifty, from > start ? from : start), priceOn(nifty, end)];
   const total = worth(holdings);
   const mix = [...Map.groupBy(holdings, (holding) => holding.category)].map(([name, items]) => ({ name, share: (worth(items) / total) * 100 })).sort((a, b) => b.share - a.share);
-  const tone = (value: number) => (value >= 0 ? "#34d399" : "#ff6b70");
+  const colour = { up: "#34d399", down: "#ff6b70", flat: "#eceef2" }[tone(move.percent, 1)];
   const compare = then && now ? (now / then - 1) * 100 : null;
   return new ImageResponse(
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", padding: 80, background: "#0e1116", color: "#eceef2", fontFamily: "Onest, Rupee", fontSize: 38 }}>
       <div style={{ display: "flex", alignItems: "center", fontSize: 46, fontWeight: 700 }}><Brand size={76} />{APP_NAME}</div>
       <span style={{ marginTop: 130, color: "#a3abba", fontSize: 44 }}>{asked === "week" ? "My week" : asked === "year" ? "My year" : "Since I started"}</span>
-      <span style={{ fontSize: 200, fontWeight: 700, letterSpacing: -8, color: tone(move.percent) }}>{signedPercent(move.percent, 1)}</span>
+      <span style={{ fontSize: 200, fontWeight: 700, letterSpacing: -8, color: colour }}>{signedPercent(move.percent, 1)}</span>
       {compare !== null ? <span style={{ color: "#a3abba" }}>Nifty 50 {signedPercent(compare, 1)}</span> : null}
       <div style={{ display: "flex", width: "100%", height: 34, marginTop: 120, borderRadius: 17, overflow: "hidden" }}>{mix.map((part) => <div key={part.name} style={{ width: `${part.share}%`, height: 34, background: categoryHex(part.name) }} />)}</div>
       <div style={{ display: "flex", flexWrap: "wrap", marginTop: 30 }}>{mix.slice(0, 6).map((part) => <div key={part.name} style={{ display: "flex", alignItems: "center", width: "50%", marginBottom: 18 }}><div style={{ width: 24, height: 24, marginRight: 18, borderRadius: 7, background: categoryHex(part.name) }} />{part.name}<span style={{ marginLeft: 16, color: "#a3abba" }}>{part.share.toFixed(0)}%</span></div>)}</div>

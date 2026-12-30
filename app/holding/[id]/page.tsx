@@ -93,7 +93,7 @@ export default async function HoldingPage({ params }: PageProps<"/holding/[id]">
             <table className="returns"><thead><tr><th>Period</th><th>{noun}</th><th>Nifty 50</th>{benchmark.length ? <th><Term word="benchmark">{details.facts!.benchmark}</Term></th> : null}</tr></thead><tbody>
               {PERIODS.map(([length, label]) => {
                 const values = [periodReturn(points, length), periodReturn(nifty, length), ...(benchmark.length ? [periodReturn(benchmark, length)] : [])];
-                return <tr key={label}><td>{label}</td>{values.map((value, i) => <td key={i} className={value === null ? "" : tone(value)}>{value === null ? "Too new" : signedPercent(value, 1)}</td>)}</tr>;
+                return <tr key={label}><td>{label}</td>{values.map((value, i) => <td key={i} className={value === null ? "" : tone(value, 1)}>{value === null ? "Too new" : signedPercent(value, 1)}</td>)}</tr>;
               })}
             </tbody></table>
             {yearRange ? <div className="year-range"><p>Past year</p><div><i style={{ left: `${yearRange.at}%` }} /></div><p><span>Low {inrExact.format(yearRange.low)}</span><span>High {inrExact.format(yearRange.high)}</span></p></div> : null}

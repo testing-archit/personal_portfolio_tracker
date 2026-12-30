@@ -15,11 +15,12 @@ export function ago(time: number, now: number) {
   return seconds < 2 ? "just now" : seconds < 60 ? `${seconds} s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)} min ago` : dated.format(time);
 }
 
-function Line({ points }: { points: number[] }) {
+/** Coloured with the day's change, except a line of the past month, which has its own direction. */
+function Line({ points, month }: { points: number[]; month?: boolean }) {
   if (points.length < 2) return <svg className="tick-line" aria-hidden="true" />;
   const [low, high] = [Math.min(...points), Math.max(...points)];
   const path = points.map((price, i) => `${i ? "L" : "M"}${((i / (points.length - 1)) * 200).toFixed(1)} ${(4 + (1 - (price - low) / (high - low || 1)) * 40).toFixed(1)}`).join("");
-  return <svg className="tick-line" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path className="under" d={`${path}L200 48L0 48Z`} /><path className="edge" d={path} vectorEffect="non-scaling-stroke" /></svg>;
+  return <svg className={`tick-line ${month ? tone((points.at(-1)! / points[0] - 1) * 100) : ""}`} viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path className="under" d={`${path}L200 48L0 48Z`} /><path className="edge" d={path} vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 /** Prices that change as they're traded, for as long as the page is being looked at. */
@@ -77,7 +78,7 @@ export function LiveBoard({ initial }: { initial: Tick[] }) {
               <li key={tick.id} className={tone(tick.change)}>
                 <p className="tick-name"><QuickLink href={`/live/${tickerSlug(tick.name)}`}>{tick.name}</QuickLink><span>{signedPercent(tick.change)}</span></p>
                 <p className="tick-price"><span key={tick.price} className={tick.went}>{tick.prefix}{level.format(tick.price)}</span></p>
-                <Line points={tick.line} />
+                <Line points={tick.line} month={tick.month} />
                 <time dateTime={new Date(tick.time).toISOString()} suppressHydrationWarning>{ago(tick.time, now ?? tick.time + 3_600_001)}{tick.month ? <span>Past month</span> : null}</time>
               </li>
             ))}

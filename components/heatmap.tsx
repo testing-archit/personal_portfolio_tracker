@@ -1,6 +1,6 @@
 import { QuickLink } from "@/components/quick-link";
 import type { CSSProperties } from "react";
-import { shortDate, signedInr, signedPercent } from "@/lib/format";
+import { shortDate, signedInr, signedPercent, tone } from "@/lib/format";
 import type { Holding } from "@/lib/types";
 import { worth } from "@/lib/totals";
 
@@ -32,7 +32,7 @@ export function Heatmap({ holdings }: { holdings: Holding[] }) {
           const move = holding.lastMove;
           const strength = move ? 22 + (Math.abs(move.percent) / largest) * 58 : 0;
           return (
-            <QuickLink key={holding.id} href={`/holding/${holding.id}`} className={w < 24 || h < 34 ? "tile small" : "tile"} style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%`, "--i": i, "--tone": !move || move.percent === 0 ? "var(--sunk)" : `color-mix(in srgb, var(${move.percent > 0 ? "--up-fill" : "--down-fill"}) ${strength}%, var(--card))` } as CSSProperties}>
+            <QuickLink key={holding.id} href={`/holding/${holding.id}`} className={w < 24 || h < 34 ? "tile small" : "tile"} style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%`, "--i": i, "--tone": !move || tone(move.percent) === "flat" ? "var(--sunk)" : `color-mix(in srgb, var(${move.percent > 0 ? "--up-fill" : "--down-fill"}) ${strength}%, var(--card))` } as CSSProperties}>
               <span><b>{holding.short_name}</b><strong>{move ? signedPercent(move.percent) : "No change yet"}</strong>{move ? <small className="money">{signedInr(move.amount)}</small> : null}</span>
             </QuickLink>
           );

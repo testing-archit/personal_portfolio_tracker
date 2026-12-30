@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { LineChart, Ranges } from "@/components/line-chart";
 import { Rolling } from "@/components/rolling";
-import { friendlyDate, inr, signedInr, signedPercent } from "@/lib/format";
+import { friendlyDate, inr, signedInr, signedPercent, tone } from "@/lib/format";
 import type { PortfolioPoint } from "@/lib/types";
 
 const RANGES = { "1W": 5, "1M": 22, "3M": 64, "1Y": 250, All: Infinity };
@@ -25,21 +25,25 @@ export function Hero({ series, nifty, current, invested, children }: Props) {
   const shown = points.map((point) => (gains ? point.value - point.net : point.value));
   const index = showNifty && nifty ? nifty.slice(start).map((worth, i) => (gains ? worth - points[i].net : worth)) : null;
   const crosses = Math.min(...shown) <= 0 && Math.max(...shown) >= 0;
-  const base = !gains ? { label: "Invested", values: points.map((point) => point.invested) } : range === "All" || crosses ? { label: "No gain", values: points.map(() => 0), zero: true } : undefined;
+  const base = !gains ? { label: "Invested", values: points.map((point) => point.invested) } : range === "All" || crosses ? { label: "No gain", values: points.map(() => 0) } : undefined;
   const written = (amount: number) => (gains ? signedInr(amount) : inr.format(amount));
   const options = (Object.keys(RANGES) as Range[]).filter((item) => item !== "1Y" || series.length > 250);
   const day = active === null ? null : points[active];
   const value = day?.value ?? current;
   const paid = day?.invested ?? invested;
   const gain = value - paid;
-  const Arrow = gain >= 0 ? TrendingUp : TrendingDown;
+  // The total counts what's still held; the chart also counts what was made or lost on units since sold.
+  const { value: worthThen, net } = day ?? series.at(-1)!;
+  const whole = (day ? worthThen : current) - net;
+  const side = tone(gain, 0);
+  const Arrow = { up: TrendingUp, down: TrendingDown, flat: Minus }[side];
   return (
     <section className="hero">
       <div className="hero-top">
         <div>
           <h1>{day ? friendlyDate(day.date) : "Your portfolio"}</h1>
           <p className="hero-value"><Rolling text={inr.format(value)} /></p>
-          <p className="hero-gain"><span className={gain >= 0 ? "pill up" : "pill down"}><Arrow size={15} aria-hidden="true" /><span className="money">{signedInr(gain)}</span> {signedPercent((gain / paid) * 100)}</span><span className="money">on {inr.format(paid)} invested</span></p>
+          <p className="hero-gain"><span className={`pill ${side}`}><Arrow size={15} aria-hidden="true" /><span className="money">{signedInr(gain)}</span> {signedPercent((gain / paid) * 100)}</span><span className="money">on {inr.format(paid)} invested{Math.abs(whole - gain) >= 1 ? `, ${signedInr(whole)} with what you sold` : ""}</span></p>
         </div>
         {children}
       </div>

@@ -12,15 +12,22 @@ export const inrExact = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
-/** The colour class for a gain or a loss. */
-export const tone = (value: number) => (value >= 0 ? "up" : "down");
+/** The sign of a number once it's rounded for showing: a change too small to see is neither up nor down. */
+const shownSign = (value: number, digits: number) => (Number(Math.abs(value).toFixed(digits)) === 0 ? 0 : Math.sign(value));
+const SIGNS = { "1": "+", "0": "", "-1": "−" } as Record<string, string>;
 
-export function signedInr(value: number) {
-  return `${value >= 0 ? "+" : "−"}${inr.format(Math.abs(value))}`;
-}
+/** The colour class for a gain, a loss or no change. `digits` is how many decimals are shown beside it. */
+export const tone = (value: number, digits = 2) => (["down", "flat", "up"] as const)[shownSign(value, digits) + 1];
 
-export function signedPercent(value: number, digits = 2) {
-  return `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(digits)}%`;
+export const signedInr = (value: number) => `${SIGNS[shownSign(value, 0)]}${inr.format(Math.abs(value))}`;
+
+export const signedPercent = (value: number, digits = 2) => `${SIGNS[shownSign(value, digits)]}${Math.abs(value).toFixed(digits)}%`;
+
+/** Who's ahead, by how much. Closer than a tenth of a percent counts as level. */
+export function against(own: number, index: number) {
+  const gap = own - index;
+  const side = tone(gap, 1);
+  return { side, text: side === "flat" ? "Level" : `${Math.abs(gap).toFixed(1)}% ${side === "up" ? "ahead" : "behind"}` };
 }
 
 /** ₹8.5K, ₹5L, ₹1.2Cr. */

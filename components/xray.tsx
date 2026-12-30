@@ -4,7 +4,7 @@ import { Term } from "@/components/term";
 import { crashTest } from "@/lib/crash";
 import { daysBetween } from "@/lib/dates";
 import { loadFacts } from "@/lib/details";
-import { friendlyDate, inr, shortDate, tone } from "@/lib/format";
+import { friendlyDate, inr, shortDate, signedInr, signedPercent, tone } from "@/lib/format";
 import { healthCheck, loadInside, lookThrough, overlaps } from "@/lib/inside";
 import { loadInflation } from "@/lib/rates";
 import { createClient } from "@/lib/supabase/server";
@@ -15,6 +15,21 @@ import { Fold } from "@/components/fold";
 
 // Fixed order, so a sector keeps its colour. None is green or red.
 const SECTOR_COLORS = ["#4c8dff", "#ec6fb0", "#25b5d3", "#f0b429", "#9a82f7", "#f08a4b", "#7c9cf0", "#b9a48c"];
+
+/** The mix from 1 at the start: red while it's below that, green once it's above. */
+function CrashLine({ values }: { values: number[] }) {
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const y = (value: number) => 6 + (1 - (value - low) / (high - low || 1)) * 78;
+  const start = y(1);
+  const path = values.map((value, i) => `${i ? "L" : "M"}${((i / (values.length - 1)) * 400).toFixed(1)} ${y(value).toFixed(1)}`).join("");
+  return (
+    <svg className="crash-line" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true">
+      <clipPath id="crash-up"><rect width="400" height={start} /></clipPath><clipPath id="crash-down"><rect y={start} width="400" height="90" /></clipPath>
+      <path d={`M0 ${start}H400`} className="zero" vectorEffect="non-scaling-stroke" />
+      {(["up", "down"] as const).map((side) => <g key={side} className={side} clipPath={`url(#crash-${side})`}><path d={path} className="edge" vectorEffect="non-scaling-stroke" /></g>)}
+    </svg>
+  );
+}
 
 /** Everything that needs a look inside the funds. Arrives after the rest of the page. */
 export async function Xray({ holdings, all, today }: { holdings: Holding[]; all: Holding[]; today: string }) {
@@ -66,11 +81,11 @@ export async function Xray({ holdings, all, today }: { holdings: Holding[]; all:
           </Fold>
         ) : null}
         {crash ? (
-          <Fold title="If March 2020 happened again" note={`Your mix would fall ${Math.abs(crash.percent).toFixed(0)}%`} value={<span className="money down">−{inr.format((total * -crash.percent) / 100)}</span>}>
+          <Fold title="If March 2020 happened again" note={tone(crash.percent, 0) === "flat" ? "Your mix would barely move" : `Your mix would ${crash.percent < 0 ? "fall" : "rise"} ${Math.abs(crash.percent).toFixed(0)}%`} value={<span className={`money ${tone(crash.percent, 0)}`}>{signedInr((total * crash.percent) / 100)}</span>}>
             <p className="hint">Your mix, taken through the crash from {shortDate("2020-01-14")} to {shortDate("2020-03-23")} 2020.</p>
-            <svg className="crash-line" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true">{(() => { const values = crash.line.map((point) => point.value); const [low, high] = [Math.min(...values), Math.max(...values)]; const y = (value: number) => 6 + (1 - (value - low) / (high - low)) * 78; return <><path d={`M0 ${y(1)}H400`} className="zero" vectorEffect="non-scaling-stroke" /><path d={values.map((value, i) => `${i ? "L" : "M"}${((i / (values.length - 1)) * 400).toFixed(1)} ${y(value).toFixed(1)}`).join("")} className="edge" vectorEffect="non-scaling-stroke" /></>; })()}</svg>
-            <ul className="lines tight">{crash.parts.map((part) => <li key={part.name}><span className="grow">{part.name}</span><span className={tone(part.percent)}>{part.percent >= 0 ? "+" : "−"}{Math.abs(part.percent).toFixed(0)}%</span></li>)}</ul>
-            <p className="hint">{crash.recovered ? `The same mix was back where it started by ${friendlyDate(crash.recovered)}, ${Math.round(daysBetween("2020-03-23", crash.recovered) / 30.44)} months after the bottom.` : "The same mix hadn't recovered by the end of 2021."} An index stands in for each type of fund.</p>
+            <CrashLine values={crash.line.map((point) => point.value)} />
+            <ul className="lines tight">{crash.parts.map((part) => <li key={part.name}><span className="grow">{part.name}</span><span className={tone(part.percent, 0)}>{signedPercent(part.percent, 0)}</span></li>)}</ul>
+            <p className="hint">{crash.percent >= 0 ? "It ended the crash no lower than it began." : crash.recovered ? `The same mix was back where it started by ${friendlyDate(crash.recovered)}, ${Math.round(daysBetween("2020-03-23", crash.recovered) / 30.44)} months after the bottom.` : "The same mix hadn't recovered by the end of 2021."} An index stands in for each type of fund.</p>
           </Fold>
         ) : null}
       <AgainstSafe {...sameMoney(all)} today={today} inflation={inflation} />

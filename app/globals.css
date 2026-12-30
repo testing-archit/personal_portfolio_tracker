@@ -31,6 +31,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 [hidden] { display: none !important; }
 .up { color: var(--up) !important; }
 .down { color: var(--down) !important; }
+.flat { color: var(--ink-2); }
 .rising { color: var(--up); }
 .falling { color: var(--down); }
 .privacy-on .money { filter: blur(6px); user-select: none; }
@@ -322,6 +323,8 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 .story-days { display: flex; align-items: end; gap: 4px; height: 100%; }
 .story-days i { flex: 1; border-radius: 4px; background: var(--up-fill); animation: day-in 0.4s calc(0.15s + var(--i) * 25ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: bottom; }
 .story-days i.fall { background: var(--down-fill); }
+.story-days i.none { background: var(--rule); }
+.story-line.plain { color: var(--accent); }
 @keyframes day-in { from { transform: scaleY(0); } }
 .story-coins { position: absolute; inset: 0; overflow: hidden; }
 .story-coins i { position: absolute; bottom: calc((var(--i) * 13px) - 4px); width: 34px; height: 34px; border-radius: 50%; background: #f6b93b; box-shadow: inset 0 0 0 4px #ffd978; animation: coin-fall 0.9s calc(var(--i) * 70ms) cubic-bezier(0.5, 0, 0.8, 0.6) backwards; }
@@ -363,7 +366,7 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 .venn i + i { background: color-mix(in srgb, #f0b429 55%, transparent); }
 .lines.tight { margin: 10px 0; }
 .lines.tight li { padding: 6px 0; }
-.crash-line { display: block; width: 100%; height: 90px; margin-top: 10px; color: var(--down); }
+.crash-line { display: block; width: 100%; height: 90px; margin-top: 10px; }
 .crash-line .edge, .rank-line .edge { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .crash-line .zero { stroke: var(--ink-2); stroke-dasharray: 4 4; opacity: 0.5; }
 .rolling-bars { position: relative; display: flex; gap: 1px; height: 130px; }
@@ -452,6 +455,9 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 .board li.down .tick-name span, .board li.down svg { color: var(--down); }
 .tick-price { margin-top: 2px; color: var(--ink); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .tick-line { display: block; width: 100%; height: 40px; margin: 8px 0 6px; }
+.board .tick-line.up { color: var(--up); }
+.board .tick-line.down { color: var(--down); }
+.board li .tick-line.flat { color: var(--ink-2); }
 .tick-line .edge { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .tick-line .under { fill: currentColor; opacity: 0.12; }
 .board time { display: flex; justify-content: space-between; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }

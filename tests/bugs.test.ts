@@ -1,7 +1,7 @@
 // One test for each mistake found in the full review of 31 December 2026.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compactInr } from "@/lib/format";
+import { against, compactInr, signedInr, signedPercent, tone } from "@/lib/format";
 import { movers, sameMoney } from "@/lib/insights";
 import { buildHoldings, returnOnMoneyIn } from "@/lib/portfolio";
 import { addedSince } from "@/lib/match-statement";
@@ -70,4 +70,19 @@ test("GIFT Nifty's chart offers a longer range only once there's enough saved fo
   assert.deepEqual(Object.keys(first.lines), ["1D"]);
   assert.deepEqual(first.day, [25000, 25019]);
   assert.deepEqual(Object.keys(giftHistory(line(2000, 300_000), line(20, day)).lines), ["1D", "1W", "1M"]);
+});
+
+test("a change too small to show has no sign and no colour", () => {
+  assert.deepEqual([signedInr(0), signedInr(0.3), signedInr(-0.4)], ["₹0", "₹0", "₹0"]);
+  assert.deepEqual([signedPercent(-0.004), signedPercent(0.04, 1), signedPercent(-0.4, 0)], ["0.00%", "0.0%", "0%"]);
+  assert.deepEqual([tone(0), tone(-0.004), tone(-0.04, 1), tone(0.4, 0)], ["flat", "flat", "flat", "flat"]);
+  assert.deepEqual([signedInr(-5), signedPercent(5), tone(-0.01), tone(3)], ["−₹5", "+5.00%", "down", "up"]);
+  // The sign and the digits round the same way.
+  assert.deepEqual([signedInr(0.5), signedInr(-0.5), tone(0.5, 0)], ["+₹1", "−₹1", "up"]);
+});
+
+test("almost the same as the index is level, not ahead by 0.0%", () => {
+  assert.deepEqual(against(5.02, 5), { side: "flat", text: "Level" });
+  assert.deepEqual(against(5, 7.5), { side: "down", text: "2.5% behind" });
+  assert.deepEqual(against(-2, -3), { side: "up", text: "1.0% ahead" });
 });
