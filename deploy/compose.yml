@@ -1,4 +1,4 @@
-# Lives at /srv/folio/compose.yml on tiffin-relay; put there by deploy/deploy.sh.
+# Lives at /srv/folio/compose.yml on avni-azure; put there by deploy/deploy.sh.
 # Caddy reaches the app as "folio" on the shared mp098_default network. The database,
 # auth and API have no published ports: only the app talks to them, through the gateway.
 name: folio

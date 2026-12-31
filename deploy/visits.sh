@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Counts visits to the public site in the last 30 days. Caddy writes the log without IP addresses.
-# Usage, from a computer: ssh tiffin-relay bash -s < deploy/visits.sh
+# Usage, from a computer: ssh avni-azure bash -s < deploy/visits.sh
 set -euo pipefail
 cd /srv/mp098/deploy
 sudo docker compose exec -T caddy sh -c 'cat /data/poonji/visits*.log; zcat /data/poonji/*.gz 2>/dev/null || true' </dev/null | python3 -c '

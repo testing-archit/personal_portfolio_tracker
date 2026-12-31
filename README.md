@@ -62,7 +62,7 @@ Public pages are in `app/(site)` and the private app is in `app/(app)`. At `/`, 
 
 - **Pages** are listed in `lib/site.ts`, which also makes their titles, descriptions, structured data, sharing pictures, `sitemap.xml` and `llms.txt`. Update `checked` only after checking a page's facts again.
 - **Caching**: pages are pre-made and renewed at most hourly (ISR). Their headers let a CDN keep them for the same time.
-- **Visits** are counted without cookies or IP addresses: `ssh tiffin-relay bash -s < deploy/visits.sh`.
+- **Visits** are counted without cookies or IP addresses: `ssh avni-azure bash -s < deploy/visits.sh`.
 - **Fund prices aren't shown there.** AMFI's terms allow personal use only, and NSE needs a licence.
 - **Store listings** are drafted in [`docs/store-listing.md`](docs/store-listing.md).
 
