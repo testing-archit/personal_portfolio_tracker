@@ -178,15 +178,30 @@ footer { padding: 18px 0 32px; color: var(--ink-2); font-size: 12px; line-height
 .grid .plot { height: 270px; }
 .mix input[type="range"] { accent-color: var(--dot); }
 .heatmap { position: relative; height: 260px; margin: -2px; }
-.tile { position: absolute; padding: 2px; color: var(--ink); text-decoration: none; animation: pop 0.45s calc(var(--i) * 60ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.tile { position: absolute; container-type: size; padding: 2px; color: var(--ink); text-decoration: none; animation: pop 0.45s calc(var(--i) * 60ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .tile > span { display: flex; flex-direction: column; height: 100%; padding: 12px 14px; border-radius: 8px; background: var(--tone); overflow: hidden; transition: filter 0.15s; }
 .tile:hover > span { filter: brightness(1.15); }
-.tile b { font-weight: 500; }
-.tile strong { margin-top: auto; font-size: 20px; font-weight: 600; }
-.tile.small span { padding: 9px 10px; }
-.tile.small b { font-size: 12px; line-height: 1.25; }
-.tile.small strong { font-size: 14px; }
+.tile b, .tile strong, .tile small { flex: none; }
+.tile b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 500; }
+.tile strong { margin-top: auto; font-size: 20px; font-weight: 600; white-space: nowrap; }
 .tile small { opacity: 0.8; }
+/* Each tile shows what fits in its real size: smaller text, then no rupees, then only a name or a percentage. */
+@container (width < 130px) or (height < 116px) {
+  .tile > span { padding: 8px 10px; }
+  .tile b { font-size: 12px; line-height: 15px; }
+  .tile strong { font-size: 14px; line-height: 20px; }
+  .tile small { font-size: 11px; line-height: 16px; }
+}
+@container (width < 80px) { .tile > span { padding: 8px 6px; } .tile strong { font-size: 12px; letter-spacing: -0.03em; } }
+@container ((height < 82px) and (width < 160px)) or (height < 68px) { .tile small { display: none; } }
+@container ((height < 82px) and (width >= 160px)) or (height < 66px) { .tile b { display: block; white-space: nowrap; text-overflow: ellipsis; } }
+@container (height < 51px) { .tile > span { justify-content: center; padding-block: 0; } .tile strong { display: none; } }
+@container (width < 60px) {
+  .tile > span { align-items: center; justify-content: center; padding: 0; }
+  .tile b, .tile small { display: none; }
+  .tile strong { display: block; margin: 0; font-size: 11px; }
+}
+@container (width < 42px) or (height < 20px) { .tile b, .tile strong { display: none; } }
 @keyframes pop { from { opacity: 0; scale: 0.9; } }
 
 .allocation { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 24px; }
@@ -773,13 +788,6 @@ details[open] > summary > svg { rotate: 180deg; }
   .legend { width: 100%; }
   .heatmap { height: 320px; }
   .grid .plot { height: 200px; }
-  .tile > span, .tile.small span { padding: 8px 9px; }
-  .tile b { font-size: 12px; line-height: 1.25; }
-  .tile strong { font-size: 15px; }
-  .tile.small > span { padding: 8px 6px; }
-  .tile.small strong { font-size: 11px; letter-spacing: -0.03em; }
-  .tile small { font-size: 11px; }
-  .tile.small small { display: none; }
   .named { gap: 10px; }
   .tab-line { inset: 0 25% auto; }
   .topbar { view-transition-name: none; }
