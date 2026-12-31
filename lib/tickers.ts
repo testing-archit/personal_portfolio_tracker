@@ -22,3 +22,9 @@ export const ABOUT: Record<string, string> = {
   "Nikkei 225": "225 large companies on the Tokyo Stock Exchange.",
   "Hang Seng": "The largest companies listed in Hong Kong, many of them Chinese.",
 };
+
+/** Minutes a price arrives late even when all is well: BSE only gives Sensex to others after 15, and the futures come after about 10. */
+const DELAYS: Record<string, number> = { "^BSESN": 15, "BZ=F": 10, "CL=F": 10, "GC=F": 10, "SI=F": 10 };
+export const delayOf = (id: string) => DELAYS[id] ?? 0;
+/** Still trading, allowing for that delay and a few quiet minutes. */
+export const isCurrent = (tick: { id: string; time: number }, now: number, quiet = 15) => now - tick.time < (delayOf(tick.id) + quiet) * 60_000;

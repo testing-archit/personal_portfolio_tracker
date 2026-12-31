@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromNinjas, fromOilPrice, readCnbc } from "@/lib/commodities";
+import { isCurrent } from "@/lib/tickers";
 
 const quote = (symbol: string, last: string, change_pct: string, previous_day_closing: string) => ({ symbol, last, change_pct, previous_day_closing, last_time: "2026-12-30T14:41:54.000-0500" });
 const reply = { FormattedQuoteResult: { FormattedQuote: [quote("@LCO.1", "87.08", "-2.56%", "89.37"), quote("@LCO.2", "84.40", "-3.19%", "87.18"), quote("@GC.1", "3,535.40", "UNCH", "3,535.40")] } };
@@ -42,4 +43,16 @@ test("OilPriceAPI gives both crudes in one request, at most every half hour", as
     assert.equal((await fromOilPrice()).size, 0);
     assert.equal(calls, 1);
   } finally { globalThis.fetch = real; delete process.env.OILPRICE_API_KEY; }
+});
+
+test("when Yahoo gives a price without its change, the contract trading near that price is used", () => {
+  assert.equal(readCnbc(reply, new Map(), new Map([["BZ=F", 84.6]])).get("BZ=F")?.price, 84.4);
+  assert.equal(readCnbc(reply, new Map(), new Map([["BZ=F", 95]])).has("BZ=F"), false);
+});
+
+test("a price that always comes late counts as current, and an old one doesn't", () => {
+  const now = Date.now();
+  assert.equal(isCurrent({ id: "^BSESN", time: now - 16 * 60_000 }, now), true);
+  assert.equal(isCurrent({ id: "^NSEI", time: now - 16 * 60_000 }, now), false);
+  assert.equal(isCurrent({ id: "^BSESN", time: now - 40 * 60_000 }, now), false);
 });

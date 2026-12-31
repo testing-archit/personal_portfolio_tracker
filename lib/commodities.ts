@@ -9,18 +9,18 @@ const NINJAS: Record<string, string> = { "BZ=F": "brent_crude_oil", "CL=F": "cru
 
 const number = (text?: string) => Number((text ?? "").replace(/[,%+]/g, "").replace("UNCH", "0") || NaN);
 
-/** Prices from CNBC. Where the other source's last close is known, only the contract with the same close is used, so the price can't jump between months. */
-export function readCnbc(reply: unknown, closes: Map<string, number>): Map<string, Quoted> {
+/** Prices from CNBC. Where the other source's last close is known, only the contract with the same close is used, so the price can't jump between months. Where only its price is known, the contract trading within 1% of it is. */
+export function readCnbc(reply: unknown, closes: Map<string, number>, prices = new Map<string, number>()): Map<string, Quoted> {
   const quotes = (reply as { FormattedQuoteResult?: { FormattedQuote?: CnbcQuote[] } }).FormattedQuoteResult?.FormattedQuote ?? [];
   const found = new Map<string, Quoted>();
   for (const [id, symbols] of Object.entries(CNBC)) {
-    const close = closes.get(id);
+    const [close, other] = [closes.get(id), prices.get(id)];
     for (const symbol of symbols) {
       const quote = quotes.find((item) => item.symbol === symbol);
       const [price, change, before] = [number(quote?.last), number(quote?.change_pct), number(quote?.previous_day_closing)];
       const time = Date.parse((quote?.last_time ?? "").replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
       if (!(price > 0) || !Number.isFinite(change) || !time) continue;
-      if (close && !(Math.abs(before / close - 1) < 0.002)) continue;
+      if (close ? !(Math.abs(before / close - 1) < 0.002) : other && !(Math.abs(price / other - 1) < 0.01)) continue;
       found.set(id, { price, change, time });
       break;
     }
@@ -30,9 +30,9 @@ export function readCnbc(reply: unknown, closes: Map<string, number>): Map<strin
 
 let known: { at: number; reply: unknown } | null = null;
 /** Crude, metals and the dollar index, about 10 minutes behind the exchange. Asked twice a minute at most. */
-export async function fromCnbc(closes: Map<string, number>) {
+export async function fromCnbc(closes: Map<string, number>, prices: Map<string, number>) {
   if (!known || Date.now() - known.at > 30_000) known = { at: Date.now(), reply: await getJson(`https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=${encodeURIComponent(Object.values(CNBC).flat().join("|"))}&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json`) };
-  return readCnbc(known.reply, closes);
+  return readCnbc(known.reply, closes, prices);
 }
 
 const asked = new Map<string, number>();

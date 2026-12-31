@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { QuickLink } from "@/components/quick-link";
 import { signedPercent, tone } from "@/lib/format";
 import type { Tick } from "@/lib/live";
-import { tickerSlug } from "@/lib/tickers";
+import { delayOf, isCurrent, tickerSlug } from "@/lib/tickers";
 
 export const level = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const clock = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
@@ -14,6 +14,9 @@ export function ago(time: number, now: number) {
   const seconds = Math.max(0, Math.round((now - time) / 1000));
   return seconds < 2 ? "just now" : seconds < 60 ? `${seconds} s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)} min ago` : dated.format(time);
 }
+
+/** Prices that always come late say so: "15 min ago" alone looks as if they had stopped. */
+export const when = (tick: Tick, now: number) => (delayOf(tick.id) && isCurrent(tick, now, 5) && now - tick.time > 60_000 ? `Delayed ${delayOf(tick.id)} min` : ago(tick.time, now));
 
 /** Coloured with the day's change, except a line of the past month, which has its own direction. */
 function Line({ points, month }: { points: number[]; month?: boolean }) {
@@ -79,7 +82,7 @@ export function LiveBoard({ initial }: { initial: Tick[] }) {
                 <p className="tick-name"><QuickLink href={`/live/${tickerSlug(tick.name)}`}>{tick.name}</QuickLink><span>{signedPercent(tick.change)}</span></p>
                 <p className="tick-price"><span key={tick.price} className={tick.went}>{tick.prefix}{level.format(tick.price)}</span></p>
                 <Line points={tick.line} month={tick.month} />
-                <time dateTime={new Date(tick.time).toISOString()} suppressHydrationWarning>{ago(tick.time, now ?? tick.time + 3_600_001)}{tick.month ? <span>Past month</span> : null}</time>
+                <time dateTime={new Date(tick.time).toISOString()} suppressHydrationWarning>{when(tick, now ?? tick.time + 3_600_001)}{tick.month ? <span>Past month</span> : null}</time>
               </li>
             ))}
           </ul>

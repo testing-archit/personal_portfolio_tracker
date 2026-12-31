@@ -1,6 +1,6 @@
 import { BACKED, fromCnbc, fromNinjas, fromOilPrice } from "@/lib/commodities";
 import { fromNse, getJson, niftyYear, type Quote } from "@/lib/market";
-import { tickerSlug } from "@/lib/tickers";
+import { isCurrent, tickerSlug } from "@/lib/tickers";
 import type { PricePoint } from "@/lib/types";
 
 export type Tick = { id: string; name: string; group: string; prefix: string; price: number; change: number; /** When this price was traded, in ms. */ time: number; line: number[]; /** The line is the past month, not today. */ month?: boolean };
@@ -36,7 +36,7 @@ export function drawFrom(id: string, saved: number[]) {
   if (tick && saved.length > tick.line.length) feed.ticks.set(id, { ...tick, line: [...thin(saved), tick.price] });
 }
 
-type Spark = Record<string, { timestamp?: number[] | null; close?: (number | null)[] | null; fulldayPrice?: number; fulldayChangePercent?: number }>;
+type Spark = Record<string, { timestamp?: number[] | null; close?: (number | null)[] | null; fulldayPrice?: number | null; /** Empty for futures at times. */ fulldayChangePercent?: number | null }>;
 type Chart = { chart: { result: { meta: { regularMarketPrice: number; regularMarketTime: number }; indicators: { quote: { close?: (number | null)[] }[] } }[] } };
 
 const thin = (points: number[]) => { const step = Math.max(1, Math.ceil(points.length / 60)); return points.filter((_, i) => (points.length - 1 - i) % step === 0); };
@@ -65,7 +65,7 @@ async function readAll() {
     await Promise.all(YAHOO.map(async (id) => {
       // The exchange's own change for the day: working it out from old closes goes wrong when one is missing.
       const { timestamp, close, fulldayPrice: price, fulldayChangePercent: change } = spark.value[id] ?? {};
-      if (!price || change === undefined) return;
+      if (!price || change == null) return;
       const points = (close ?? []).flatMap((value, i) => (value && timestamp?.[i] ? [{ price: value, time: timestamp[i] * 1000 }] : []));
       if (points.length) return put(id, { price, change, time: points.at(-1)!.time, line: thin(points.map((point) => point.price)) });
       const { time, line } = await fromChart(id).catch(() => ({ time: feed.ticks.get(id)?.time ?? Date.now(), line: [price] }));
@@ -73,8 +73,9 @@ async function readAll() {
     }));
   } else console.error("live prices:", spark.reason instanceof Error ? spark.reason.message : "failed");
   // The same prices again from a quicker source: whichever traded last is kept.
-  const closes = new Map(spark.status === "fulfilled" ? BACKED.flatMap((id) => { const { fulldayPrice: price, fulldayChangePercent: change } = spark.value[id] ?? {}; return price && change !== undefined ? [[id, price / (1 + change / 100)] as const] : []; }) : []);
-  const quicker = await fromCnbc(closes).catch((error) => { console.error("CNBC:", error instanceof Error ? error.message : "failed"); return null; });
+  const closes = new Map(spark.status === "fulfilled" ? BACKED.flatMap((id) => { const { fulldayPrice: price, fulldayChangePercent: change } = spark.value[id] ?? {}; return price && change != null ? [[id, price / (1 + change / 100)] as const] : []; }) : []);
+  const prices = new Map(spark.status === "fulfilled" ? BACKED.flatMap((id) => (spark.value[id]?.fulldayPrice ? [[id, spark.value[id].fulldayPrice] as const] : [])) : []);
+  const quicker = await fromCnbc(closes, prices).catch((error) => { console.error("CNBC:", error instanceof Error ? error.message : "failed"); return null; });
   quicker?.forEach((quote, id) => put(id, quote));
   if (spark.status === "fulfilled" || quicker?.size) heard = Date.now();
   // Both silent for half an hour, or no price at all since starting: the backups are asked, and the newest answer kept.
@@ -103,7 +104,7 @@ const TICKER = ["^NSEI", "GIFT", "^INDIAVIX", "^BSESN", "^NSEBANK", "BZ=F", "DX-
 /** The moving strip, and a year of the Nifty for the sign-in page. */
 export async function loadMarkets(patience = 1500): Promise<{ quotes: Quote[]; nifty: PricePoint[] }> {
   const [ticks, nifty] = await Promise.all([loadTicks(patience), niftyYear(patience)]);
-  const quotes = TICKER.flatMap((id) => ticks.find((tick) => tick.id === id) ?? []).map((tick) => ({ name: tick.name, price: tick.price, change: tick.change, prefix: tick.prefix || undefined, live: Date.now() - tick.time < 900_000 }));
+  const quotes = TICKER.flatMap((id) => ticks.find((tick) => tick.id === id) ?? []).map((tick) => ({ name: tick.name, price: tick.price, change: tick.change, prefix: tick.prefix || undefined, live: isCurrent(tick, Date.now()) }));
   return { quotes, nifty };
 }
 

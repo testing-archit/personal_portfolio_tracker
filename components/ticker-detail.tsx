@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LineChart, Ranges } from "@/components/line-chart";
-import { ago, level, useTicks } from "@/components/live-board";
+import { level, useTicks, when } from "@/components/live-board";
 import { signedPercent, tone } from "@/lib/format";
 import type { Tick } from "@/lib/live";
 import type { TickerHistory } from "@/lib/ticker-history";
-import { ABOUT } from "@/lib/tickers";
+import { isCurrent, ABOUT } from "@/lib/tickers";
 
 type Range = keyof TickerHistory["lines"];
 const RANGES: [Range, string][] = [["1D", "Today"], ["1W", "Past week"], ["1M", "Past month"], ["6M", "Past 6 months"], ["1Y", "Past year"], ["5Y", "Past 5 years"]];
@@ -57,7 +57,7 @@ export function TickerDetail({ name, prefix, initial, id, history }: { name: str
       <section className="card">
         <div className="card-head"><h1>{name}</h1>{options.length > 1 ? <Ranges options={options} value={range} onChange={setRange} /> : null}</div>
         {price ? <p className="quote-now"><span key={price} className={tick?.went}>{money(price)}</span>{tick ? <small className={tone(tick.change)}>{signedPercent(tick.change)}</small> : null}</p> : <p className="hint">Waiting for the first price.</p>}
-        {tick ? <p className="quote-when" suppressHydrationWarning>{now && now - tick.time < 900_000 ? <i className="live-dot" /> : null}Last traded {ago(tick.time, now ?? tick.time + 3_600_001)}</p> : null}
+        {tick ? <p className="quote-when" suppressHydrationWarning>{now && isCurrent(tick, now) ? <i className="live-dot" /> : null}{((text) => (text.startsWith("Delayed") ? `${text}, as the exchange shares it` : `Last traded ${text}`))(when(tick, now ?? tick.time + 3_600_001))}</p> : null}
         {line.length ? <LineChart key={range} label={`${name} by date`} dates={dates} values={line.map((point) => point[1])} base={close ? { label: "Previous close", values: line.map(() => close) } : undefined} written={WRITTEN[range] ?? DATED} describe={(i) => `${(WRITTEN[range] ?? DATED).tip(dates[i])}, ${money(line[i][1])}`} tip={(i) => <strong>{money(line[i][1])}</strong>} />
           : id === "GIFT" ? <p className="hint">The chart starts once Poonji has recorded about 15 minutes of trading. Until then, <Link href="/live/nifty-50">see the Nifty 50</Link>, which it follows.</p> : <p className="hint">The chart couldn&apos;t load. Reload the page to try again.</p>}
         {line.length && id === "GIFT" ? <p className="hint">NSE publishes only the latest price, so Poonji records it every minute. This chart started on 31 Dec 2026 and grows from there.</p> : null}
